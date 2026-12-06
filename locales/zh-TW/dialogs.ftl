@@ -41,6 +41,7 @@ dialog-edit-playlist = 編輯播放清單
 dialog-picture = 圖片
 dialog-change-picture = 更換圖片
 dialog-remove-picture = 移除
+dialog-reset-picture = 重設
 dialog-download-body = 還有 { $count } 首曲目待下載。下載將在背景執行，並從目前的曲目開始。
 dialog-download-collection-body = 從「{ $title }」待下載的曲目還有：{ $count } 首。下載將在背景執行，並從目前的曲目開始。
 dialog-add-duplicates-title = 已在播放清單中

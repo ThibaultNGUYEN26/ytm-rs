@@ -194,6 +194,10 @@ settings-animated-covers = Animated covers
 settings-animated-covers-desc = Some albums' covers move in Now playing, where Apple Music has a clip for them. Finding them sends each song's title and artist to Apple Music.
 settings-hide-videos-in-search = Hide videos in search
 settings-hide-videos-in-search-desc = Only songs, albums, artists and playlists in search results.
+settings-hide-playlist-owner = Hide playlist owners
+settings-hide-playlist-owner-desc = Show only the track count under playlists in your library.
+settings-quick-add-like = Like songs added with +
+settings-quick-add-like-desc = Adding a song with the + in the player bar also likes it.
 settings-skip-non-music-parts = Skip non-music parts
 settings-skip-non-music-parts-desc = Jump over talking, skits and sponsor breaks in music videos, as marked by the SponsorBlock community. Album songs don't have any.
 
@@ -334,6 +338,10 @@ settings-preview = Preview
 settings-preview-desc = How it looks on the taskbar and in the tray.
 settings-app-icon-named = App icon: { $name }
 # The app icons' names. "YT Music" and "Fluent" stay as they are.
+settings-app-icon-custom = Custom
+settings-app-icon-choose = Choose image…
+settings-top-left-logo = Top-left logo
+settings-top-left-logo-desc = Your own picture instead of the red play button beside the name, at the top of the sidebar.
 settings-app-icon-classic = Classic
 settings-app-icon-smile-ring = Smile ring
 settings-app-icon-rust-gear = Rust gear

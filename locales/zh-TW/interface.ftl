@@ -89,6 +89,7 @@ ui-recently-liked = 最近喜歡
 ui-recently-played = 最近播放
 ui-recently-added = 最近新增
 ui-custom-order = 自訂排序
+ui-customize = 自訂
 ui-newest-first = 最新在前
 ui-oldest-first = 最舊在前
 ui-recent = 最近

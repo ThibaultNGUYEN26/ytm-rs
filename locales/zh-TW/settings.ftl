@@ -192,6 +192,8 @@ settings-animated-covers = 動態封面
 settings-animated-covers-desc = 有些專輯封面在正在播放裡會動，那是 Apple Music 提供的短片。找它們時會把每首歌的歌名和藝人傳給 Apple Music。
 settings-hide-videos-in-search = 在搜尋裡隱藏影片
 settings-hide-videos-in-search-desc = 搜尋結果只留歌曲、專輯、藝人和播放清單。
+settings-hide-playlist-owner = 隱藏播放清單擁有者
+settings-hide-playlist-owner-desc = 在資料庫的播放清單下方只顯示歌曲數量。
 settings-skip-non-music-parts = 略過非音樂段落
 settings-skip-non-music-parts-desc = 照 SponsorBlock 社群標的，把音樂影片裡的聊天、短劇和業配跳掉。專輯裡的歌本來就沒有。
 
@@ -332,6 +334,10 @@ settings-preview = 預覽
 settings-preview-desc = 在工作列和系統匣裡長這樣。
 settings-app-icon-named = 應用程式圖示：{ $name }
 # The app icons' names. "YT Music" and "Fluent" stay as they are.
+settings-app-icon-custom = 自訂
+settings-app-icon-choose = 選擇圖片…
+settings-top-left-logo = 左上角標誌
+settings-top-left-logo-desc = 用你自己的圖片取代側邊欄頂端名稱旁的紅色播放按鈕。
 settings-app-icon-classic = 經典
 settings-app-icon-smile-ring = 微笑圈
 settings-app-icon-rust-gear = 鏽齒輪

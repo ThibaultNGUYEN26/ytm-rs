@@ -148,6 +148,12 @@ settings-animated-covers = アニメーション カバー
 settings-animated-covers-desc = Apple Music に動画があるアルバムは、再生中の画面でカバーが動きます。動画を探すために曲名とアーティスト名を Apple Music に送信します。
 settings-hide-videos-in-search = 検索で動画を非表示
 settings-hide-videos-in-search-desc = 検索結果に曲、アルバム、アーティスト、プレイリストだけを表示します。
+settings-app-icon-custom = カスタム
+settings-app-icon-choose = 画像を選択…
+settings-top-left-logo = 左上のロゴ
+settings-top-left-logo-desc = サイドバー上部の名前の横にある赤い再生ボタンの代わりに、自分の画像を表示します。
+settings-hide-playlist-owner = プレイリストの作成者を非表示
+settings-hide-playlist-owner-desc = ライブラリのプレイリストの下に曲数だけを表示します。
 settings-skip-non-music-parts = 音楽以外の部分をスキップ
 settings-skip-non-music-parts-desc = SponsorBlock のコミュニティが指定した会話、寸劇、スポンサー紹介をミュージック ビデオで飛ばします。アルバム音源にはこうした部分がありません。
 

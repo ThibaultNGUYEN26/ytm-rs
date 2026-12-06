@@ -597,9 +597,13 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             ui.multiply_opacity(a);
         }
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 16.0, theme::RED);
-        ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.6, Color32::WHITE));
-        widgets::play_triangle(ui, r.center() + vec2(0.5, 0.0), 4.6, Color32::WHITE);
+        if let Some((uri, png)) = &app.brand_logo {
+            egui::Image::from_bytes(uri.clone(), egui::load::Bytes::Shared(png.clone())).paint_at(ui, r);
+        } else {
+            ui.painter().circle_filled(r.center(), 16.0, theme::RED);
+            ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.6, Color32::WHITE));
+            widgets::play_triangle(ui, r.center() + vec2(0.5, 0.0), 4.6, Color32::WHITE);
+        }
         if cfg!(target_os = "macos") {
             ui.multiply_opacity(a);
         }
@@ -793,7 +797,9 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             // playlists (the ones "Add to playlist" offers) and Liked Music.
             row_drag::scroll_targets(ui, &app.row_drag);
             let mut dropped = None;
-            for i in super::collections::pinned_first(&app.pinned, playlists, 0..playlists.len()) {
+            // Your saved order, not one being made in Library › Playlists.
+            let shown = super::collections::arrange(playlists, (0..playlists.len()).collect(), &app.playlist_order, &app.hidden_playlists);
+            for i in super::collections::pinned_first(&app.pinned, playlists, shown) {
                 let c = &playlists[i];
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
                 if !ui.is_rect_visible(rect) {
@@ -2091,7 +2097,9 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // middle of what's left then being about the bar's.
     let art_side = chrome.thumb_px.unwrap_or(full.height() - 26.0).clamp(28.0, 64.0);
     let show_dislike = app.rating_settings.player_button;
-    let song_tail = if show_dislike { 116.0 } else { 80.0 };
+    // The + that adds the song to the playlist used last.
+    let show_plus = app.logged_in;
+    let song_tail = (if show_dislike { 116.0 } else { 80.0 }) + if show_plus { 34.0 } else { 0.0 };
     let title_w = |room: f32| (row.width() * 0.3 - 110.0).max(80.0).min(room).max(10.0);
     // How wide the longer of the title and byline really is, buttons excluded: without the
     // album that follows the artists (see below), and with it when they leave room for some.
@@ -2148,7 +2156,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // song keeps it: the red thumb is all that shows it, and the menu can't take it back.
     let disliked = app.playing_track().is_some_and(|t| app.ratings.get(&t.id) == Some(crate::ytm::SongRating::Dislike));
     let show_dislike = show_dislike && (song_middle || disliked || row.center().x - half - 32.0 - 116.0 - song_x >= MIN_TITLE_W);
-    let song_tail = if show_dislike { 116.0 } else { 80.0 };
+    let song_tail = (if show_dislike { 116.0 } else { 80.0 }) + if show_plus { 34.0 } else { 0.0 };
 
     // Left: now playing
     if let Some(t) = &track {
@@ -2322,7 +2330,8 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         let dpos = lpos + vec2(36.0, 0.0);
         let dr = Rect::from_center_size(dpos, Vec2::splat(34.0));
         let menu_x = if show_dislike { dpos.x } else { lpos.x };
-        let kr = Rect::from_center_size(pos2(menu_x + 34.0, cy), Vec2::splat(30.0));
+        let pr = Rect::from_center_size(pos2(menu_x + 34.0, cy), Vec2::splat(30.0));
+        let kr = pr.translate(vec2(if show_plus { 34.0 } else { 0.0 }, 0.0));
         if let (Some(slot), Some([a, r])) = (block_slot, chrome.track_block) {
             let block = Rect::from_min_max(art.min - Vec2::splat(4.0), pos2(kr.right() + 4.0, art.bottom() + 4.0));
             ui.painter().set(slot, egui::epaint::RectShape::filled(block, r, theme::glass(a)));
@@ -2367,6 +2376,54 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         }
         if show_dislike {
             super::ratings::player_button(app, ui, dr, t, rating_size, show_like);
+        }
+        if show_plus {
+            // Add to the playlist used last; right-click to pick another.
+            let name = match &app.quick_playlist {
+                Some((_, title)) => crate::tr!("player-quick-add", title = title.as_str()),
+                None => crate::tr!("player-quick-add-pick").to_owned(),
+            };
+            let resp = named(ui.interact(pr, ui.scope_id().with("quick-add"), Sense::click()), &name).on_hover_text(&name).on_hover_cursor(egui::CursorIcon::PointingHand);
+            let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
+            let a = theme::anim_bool(ui.ctx(), resp.id.with("show"), show_like, 0.15);
+            ui.painter().circle_filled(pr.center(), 17.0, theme::glass(0.1 * h));
+            let c = pr.center();
+            let color = theme::lerp_color(theme::text_dim(), theme::text(), h);
+            // Just added: the + turns and shrinks away, a tick draws itself, then they swap back.
+            let since = app.plus_done.map_or(f32::MAX, |t| t.elapsed().as_secs_f32());
+            let (turn, tick, back) = (
+                (since / 0.15).clamp(0.0, 1.0),
+                ((since - 0.15) / 0.25).clamp(0.0, 1.0),
+                ((since - 1.3) / 0.3).clamp(0.0, 1.0),
+            );
+            if since < 1.6 {
+                ui.ctx().request_repaint();
+            }
+            // The + is there until it has turned away, and again as the tick leaves.
+            let plus_size = if since < 0.15 { 1.0 - turn } else { back };
+            if plus_size > 0.0 {
+                let rot = egui::emath::Rot2::from_angle(std::f32::consts::FRAC_PI_2 * (turn + 1.0 - back));
+                let stroke = egui::Stroke::new(2.0, theme::with_alpha(color, a));
+                for arm in [vec2(7.0, 0.0), vec2(0.0, 7.0)] {
+                    let d = rot * arm * plus_size;
+                    ui.painter().line_segment([c - d, c + d], stroke);
+                }
+            }
+            if (0.15..1.6).contains(&since) {
+                let stroke = egui::Stroke::new(2.2, theme::with_alpha(Color32::from_rgb(60, 205, 110), a * (1.0 - back)));
+                let seg = [pos2(c.x - 6.0, c.y + 0.5), pos2(c.x - 2.0, c.y + 4.5), pos2(c.x + 7.0, c.y - 5.0)];
+                let (l1, l2) = ((seg[1] - seg[0]).length(), (seg[2] - seg[1]).length());
+                let drawn = tick * (l1 + l2);
+                ui.painter().line_segment([seg[0], seg[0] + (seg[1] - seg[0]) * (drawn / l1).min(1.0)], stroke);
+                if drawn > l1 {
+                    ui.painter().line_segment([seg[1], seg[1] + (seg[2] - seg[1]) * ((drawn - l1) / l2).min(1.0)], stroke);
+                }
+            }
+            if resp.clicked() {
+                app.actions.push(Action::QuickAdd(t.clone(), false));
+            } else if resp.secondary_clicked() {
+                app.actions.push(Action::QuickAdd(t.clone(), true));
+            }
         }
         // Hidden at rest with the heart in the same themes; kept while its menu is open.
         let kid = ui.scope_id().with("song-more");

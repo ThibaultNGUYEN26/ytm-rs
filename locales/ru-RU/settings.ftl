@@ -148,6 +148,12 @@ settings-animated-covers = Анимированные обложки
 settings-animated-covers-desc = Анимирует некоторые обложки на экране воспроизведения, если для них есть ролик в Apple Music. Для поиска в Apple Music отправляются название и исполнитель каждого трека.
 settings-hide-videos-in-search = Скрывать видео в поиске
 settings-hide-videos-in-search-desc = Оставляет в результатах поиска только треки, альбомы, исполнителей и плейлисты.
+settings-app-icon-custom = Свой значок
+settings-app-icon-choose = Выбрать изображение…
+settings-top-left-logo = Логотип слева вверху
+settings-top-left-logo-desc = Ваше изображение вместо красной кнопки воспроизведения рядом с названием, вверху боковой панели.
+settings-hide-playlist-owner = Скрывать владельцев плейлистов
+settings-hide-playlist-owner-desc = Под плейлистами в медиатеке показывается только число треков.
 settings-skip-non-music-parts = Пропускать фрагменты без музыки
 settings-skip-non-music-parts-desc = Пропускает разговоры, сценки и рекламные вставки, отмеченные сообществом SponsorBlock. В альбомных версиях таких фрагментов нет.
 

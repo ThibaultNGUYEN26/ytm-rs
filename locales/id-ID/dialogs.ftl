@@ -39,6 +39,7 @@ dialog-edit-playlist = Edit playlist
 dialog-picture = Gambar
 dialog-change-picture = Ubah gambar
 dialog-remove-picture = Hapus
+dialog-reset-picture = Setel ulang
 dialog-download-body = Lagu yang belum diunduh: { $count }. Pengunduhan berjalan di latar belakang, dimulai dari lagu yang sedang diputar.
 dialog-download-collection-body = Lagu yang belum diunduh dari “{ $title }”: { $count }. Pengunduhan berjalan di latar belakang, dimulai dari lagu yang sedang diputar.
 dialog-add-duplicates-title = Sudah ada di playlist

@@ -25,6 +25,7 @@ status-sign-in-create = سجّل الدخول لإنشاء قوائم التشغ
 status-sign-in-save = سجّل الدخول للحفظ في المكتبة
 status-sign-in-subscribe = سجّل الدخول للاشتراك
 status-sign-in-upload = سجّل الدخول لرفع الموسيقى
+status-picture-failed = تعذر استخدام هذه الصورة: { $error }
 status-upload-formats = YouTube Music يقبل فقط ملفات MP3، M4A، FLAC، OGG وWMA
 status-uploading = جارٍ رفع المقاطع: { $count }…
 status-liking = جارٍ الإعجاب بالمقاطع: { $count }…

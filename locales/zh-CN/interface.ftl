@@ -85,6 +85,7 @@ ui-recently-liked = 最近喜欢
 ui-recently-played = 最近玩过
 ui-recently-added = 最近添加
 ui-custom-order = 定制订单
+ui-customize = 自定义
 ui-newest-first = 最新的在前
 ui-oldest-first = 最旧的在前
 ui-recent = 最近

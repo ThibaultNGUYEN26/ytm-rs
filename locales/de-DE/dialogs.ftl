@@ -39,6 +39,7 @@ dialog-edit-playlist = Playlist bearbeiten
 dialog-picture = Bild
 dialog-change-picture = Bild ändern
 dialog-remove-picture = Entfernen
+dialog-reset-picture = Zurücksetzen
 dialog-download-body = Noch { $count } Titel herunterzuladen. Downloads laufen im Hintergrund und beginnen mit dem aktuellen Titel.
 dialog-download-collection-body = Aus „{ $title }“ sind noch { $count } Titel herunterzuladen. Downloads laufen im Hintergrund und beginnen mit dem aktuellen Titel.
 dialog-add-duplicates-title = Schon in der Playlist

@@ -148,6 +148,12 @@ settings-animated-covers = एनिमेटेड कवर
 settings-animated-covers-desc = कुछ एल्बम के कवर अभी चल रहे हैं, जहां Apple Music के पास उनके लिए एक क्लिप है। उन्हें ढूँढने से प्रत्येक गीत का शीर्षक और कलाकार Apple Music को भेज दिया जाता है।
 settings-hide-videos-in-search = खोज में वीडियो छुपाएं
 settings-hide-videos-in-search-desc = खोज परिणामों में केवल गाने, एल्बम, कलाकार और प्लेलिस्ट।
+settings-app-icon-custom = कस्टम
+settings-app-icon-choose = छवि चुनें…
+settings-top-left-logo = ऊपर बाएँ का लोगो
+settings-top-left-logo-desc = साइडबार के ऊपर, नाम के पास लाल प्ले बटन की जगह अपनी तस्वीर।
+settings-hide-playlist-owner = प्लेलिस्ट के मालिक छुपाएं
+settings-hide-playlist-owner-desc = लाइब्रेरी में प्लेलिस्ट के नीचे केवल गानों की संख्या दिखाएं।
 settings-skip-non-music-parts = गैर-संगीत भागों को छोड़ें
 settings-skip-non-music-parts-desc = SponsorBlock समुदाय द्वारा चिह्नित, संगीत वीडियो में बातचीत, प्रहसन और प्रायोजक ब्रेक पर ध्यान दें। एल्बम गानों में कोई नहीं है.
 

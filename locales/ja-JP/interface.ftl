@@ -85,6 +85,7 @@ ui-recently-liked = 最近高く評価した順
 ui-recently-played = 最近再生した順
 ui-recently-added = 最近追加した順
 ui-custom-order = カスタム順
+ui-customize = カスタマイズ
 ui-newest-first = 新しい順
 ui-oldest-first = 古い順
 ui-recent = 最近

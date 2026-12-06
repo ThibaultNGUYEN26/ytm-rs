@@ -44,7 +44,96 @@ pub static ALL: &[Variant] = &[
 const BADGE_BASE: &str = "https://grapedjuice.github.io/ytm-rs/badge/";
 
 pub fn get(id: &str) -> &'static Variant {
-    ALL.iter().find(|v| v.id == id).unwrap_or(&ALL[0])
+    ALL.iter().find(|v| v.id == id).or_else(|| custom().filter(|v| v.id == id)).unwrap_or(&ALL[0])
+}
+
+/// The id and file of the icon made from the user's own picture.
+pub const CUSTOM: &str = "custom";
+const CUSTOM_FILE: &str = "app_icon_custom.ico";
+/// shortcut: each new picture leaks the last one's few KB, until the app closes.
+static CUSTOM_ICON: std::sync::Mutex<Option<&'static Variant>> = std::sync::Mutex::new(None);
+
+/// The user's own icon, once they've picked a picture (or last launch did).
+pub fn custom() -> Option<&'static Variant> {
+    *CUSTOM_ICON.lock().unwrap()
+}
+
+/// Make the custom icon from a picture's bytes (centered, cropped square) and keep it in
+/// `data_dir`, so the next launch has it too.
+pub fn set_custom(data_dir: &Path, picture: &[u8]) -> anyhow::Result<()> {
+    let ico = custom_ico(picture)?;
+    std::fs::write(data_dir.join(CUSTOM_FILE), &ico)?;
+    use_custom_ico(ico);
+    Ok(())
+}
+
+fn use_custom_ico(ico: Vec<u8>) {
+    let ico: &'static [u8] = Box::leak(ico.into_boxed_slice());
+    // The badge is the ICO's own 128 px entry.
+    let badge = ico_entries(ico).iter().find(|(w, _)| *w == 128).map_or(&[][..], |(_, png)| *png);
+    *CUSTOM_ICON.lock().unwrap() = Some(Box::leak(Box::new(Variant { id: CUSTOM, label: || crate::tr!("settings-app-icon-custom"), ico, badge })));
+}
+
+const LOGO_FILE: &str = "brand_logo.png";
+
+/// The picture the top-left logo shows instead of the red play button, if one was picked.
+pub fn load_logo(data_dir: &Path) -> Option<Vec<u8>> {
+    std::fs::read(data_dir.join(LOGO_FILE)).ok()
+}
+
+/// Keep `picture` as the top-left logo, made a 128 px square PNG; it's returned.
+pub fn set_logo(data_dir: &Path, picture: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let png = logo_png(picture)?;
+    std::fs::write(data_dir.join(LOGO_FILE), &png)?;
+    Ok(png)
+}
+
+/// Back to the red play button.
+pub fn clear_logo(data_dir: &Path) {
+    let _ = std::fs::remove_file(data_dir.join(LOGO_FILE));
+}
+
+/// `picture` whole (not cropped: a logo can be wide) in the middle of a transparent square.
+fn logo_png(picture: &[u8]) -> anyhow::Result<Vec<u8>> {
+    const SIDE: u32 = 128;
+    let img = image::load_from_memory(picture)?;
+    anyhow::ensure!(img.width() > 0 && img.height() > 0, "the picture is empty");
+    let fit = img.resize(SIDE, SIDE, image::imageops::FilterType::Lanczos3).into_rgba8();
+    let mut canvas = image::RgbaImage::new(SIDE, SIDE);
+    image::imageops::replace(&mut canvas, &fit, i64::from((SIDE - fit.width()) / 2), i64::from((SIDE - fit.height()) / 2));
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(canvas).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+    Ok(png)
+}
+
+/// An ICO of PNG entries, 16 to 256 px, from the middle square of `picture`.
+fn custom_ico(picture: &[u8]) -> anyhow::Result<Vec<u8>> {
+    const SIZES: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
+    let img = image::load_from_memory(picture)?.into_rgba8();
+    let side = img.width().min(img.height());
+    anyhow::ensure!(side > 0, "the picture is empty");
+    let square = image::imageops::crop_imm(&img, (img.width() - side) / 2, (img.height() - side) / 2, side, side).to_image();
+    let pngs = SIZES
+        .iter()
+        .map(|&s| {
+            let mut png = Vec::new();
+            let small = image::imageops::resize(&square, s, s, image::imageops::FilterType::Lanczos3);
+            image::DynamicImage::ImageRgba8(small).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+            Ok(png)
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    let mut ico = vec![0, 0, 1, 0];
+    ico.extend((SIZES.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * SIZES.len();
+    for (&s, png) in SIZES.iter().zip(&pngs) {
+        // A width and height byte of 0 means 256.
+        ico.extend([s as u8, s as u8, 0, 0, 1, 0, 32, 0]);
+        ico.extend((png.len() as u32).to_le_bytes());
+        ico.extend((offset as u32).to_le_bytes());
+        offset += png.len();
+    }
+    pngs.iter().for_each(|p| ico.extend(p));
+    Ok(ico)
 }
 
 impl Variant {
@@ -128,6 +217,9 @@ fn ico_entries(ico: &'static [u8]) -> Vec<(u32, &'static [u8])> {
 }
 
 pub fn load(data_dir: &Path) -> &'static str {
+    if let Ok(ico) = std::fs::read(data_dir.join(CUSTOM_FILE)) {
+        use_custom_ico(ico);
+    }
     let id = std::fs::read_to_string(data_dir.join("app_icon")).unwrap_or_default();
     get(id.trim()).id
 }
@@ -812,5 +904,32 @@ mod tests {
     #[ignore = "rewrites assets/icon/icon-macos.png"]
     fn regenerate_the_bundle_icon() {
         macos_icon().save(MACOS_ICON).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod custom_tests {
+    #[test]
+    fn a_picture_becomes_an_icon_with_every_size() {
+        let mut png = Vec::new();
+        let wide = image::RgbaImage::from_pixel(300, 200, image::Rgba([200, 30, 30, 255]));
+        image::DynamicImage::ImageRgba8(wide).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let ico: &'static [u8] = Box::leak(super::custom_ico(&png).unwrap().into_boxed_slice());
+        let widths: Vec<u32> = super::ico_entries(ico).iter().map(|(w, _)| *w).collect();
+        assert_eq!(widths, [16, 24, 32, 48, 64, 128, 256]);
+        assert!(super::custom_ico(b"not a picture").is_err());
+    }
+
+    #[test]
+    fn a_wide_logo_is_kept_whole_in_a_square() {
+        let mut png = Vec::new();
+        let wide = image::RgbaImage::from_pixel(400, 100, image::Rgba([10, 200, 10, 255]));
+        image::DynamicImage::ImageRgba8(wide).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let logo = image::load_from_memory(&super::logo_png(&png).unwrap()).unwrap().into_rgba8();
+        assert_eq!(logo.dimensions(), (128, 128));
+        // Its middle is the picture; the corners the empty space around it.
+        assert_eq!(logo.get_pixel(64, 64).0[3], 255);
+        assert_eq!(logo.get_pixel(2, 2).0[3], 0);
+        assert!(super::logo_png(b"not a picture").is_err());
     }
 }

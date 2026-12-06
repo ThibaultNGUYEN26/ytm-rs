@@ -50,6 +50,11 @@ window-package-flatpak = This copy updates through Flatpak: run flatpak update, 
 window-keyboard-volume-up = Volume up
 window-keyboard-volume-down = Volume down
 widget-pin-playlist = Pin playlist
+widget-hide-playlist = Hide from library
+# In a library card's menu, in the tall layout: its own picture behind the card, kept on this computer.
+widget-set-background = Set background…
+widget-remove-background = Remove background
+widget-show-playlist = Show in library
 widget-unpin-playlist = Unpin playlist
 widget-show-in-folder = Show in folder
 palette-pages = Pages

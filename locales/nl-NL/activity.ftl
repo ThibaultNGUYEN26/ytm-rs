@@ -21,6 +21,7 @@ status-sign-in-create = Log in om afspeellijsten te maken
 status-sign-in-save = Log in om in de bibliotheek op te slaan
 status-sign-in-subscribe = Log in om te abonneren
 status-sign-in-upload = Log in om muziek te uploaden
+status-picture-failed = Die afbeelding kon niet worden gebruikt: { $error }
 status-upload-formats = YouTube Music accepteert alleen MP3, M4A, FLAC, OGG en WMA
 status-uploading = Nummers uploaden: { $count }…
 status-liking = Nummers liken: { $count }…

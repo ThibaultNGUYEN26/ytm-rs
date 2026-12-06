@@ -85,6 +85,7 @@ ui-recently-liked = Onlangs geliket
 ui-recently-played = Onlangs afgespeeld
 ui-recently-added = Onlangs toegevoegd
 ui-custom-order = Eigen volgorde
+ui-customize = Aanpassen
 ui-newest-first = Nieuwste eerst
 ui-oldest-first = Oudste eerst
 ui-recent = Recent

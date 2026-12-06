@@ -71,8 +71,14 @@ pub fn group(ui: &Ui, key: impl Hash + std::fmt::Debug) -> Option<f64> {
 }
 
 /// How far along item `seq` of a group shown at `since` is, 0 to 1.
+#[cfg(test)]
 fn progress(since: f64, seq: usize, now: f64) -> f32 {
-    let k = speed();
+    progress_at(since, seq, now, 1.0)
+}
+
+/// [`progress`] at `pace` times the usual time: above 1 it's slower.
+fn progress_at(since: f64, seq: usize, now: f64, pace: f64) -> f32 {
+    let k = speed() * pace;
     let delay = seq.min(MAX_SEQ) as f64 * STEP * k;
     ((now - since - delay) / (FADE * k)).clamp(0.0, 1.0) as f32
 }
@@ -91,8 +97,13 @@ fn ease_out_quint(t: f32) -> f32 {
 /// points below, fading in a little behind the movement so it settles before it's
 /// fully there. Only what's drawn moves; it takes its place in the layout at once.
 pub fn item<R>(ui: &mut Ui, since: Option<f64>, seq: usize, rise: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    item_paced(ui, since, seq, rise, 1.0, add)
+}
+
+/// [`item`] at `pace` times the usual time (above 1: slower, and more of a gap before the next).
+pub fn item_paced<R>(ui: &mut Ui, since: Option<f64>, seq: usize, rise: f32, pace: f64, add: impl FnOnce(&mut Ui) -> R) -> R {
     let Some(since) = since else { return add(ui) };
-    let p = progress(since, seq, ui.input(|i| i.time));
+    let p = progress_at(since, seq, ui.input(|i| i.time), pace);
     // Laid out in `ui` itself, arriving or not: its widgets keep their ids, so a press that
     // began as it came in still clicks and a menu opened on it stays open, and a wrapped
     // row still wraps (a child ui would leave the whole row on one line).
@@ -121,6 +132,35 @@ pub fn item<R>(ui: &mut Ui, since: Option<f64>, seq: usize, rise: f32, add: impl
     out
 }
 
+/// Lay out `add` drawn `dy` points lower and `alpha` as opaque, for something moved by the
+/// scroll (not by time): it keeps its place in the layout, only what's drawn moves.
+pub fn shift<R>(ui: &mut Ui, dy: f32, alpha: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if dy <= 0.0 && alpha >= 1.0 {
+        return add(ui);
+    }
+    let layer = ui.layer_id();
+    let start = ui.painter().add(Shape::Noop);
+    let (clip, opacity) = (ui.clip_rect(), ui.opacity());
+    // As in `item_paced`: the clip moves up as the shapes move down, so it ends up in place.
+    ui.set_clip_rect(clip.translate(vec2(0.0, -dy)));
+    ui.multiply_opacity(alpha);
+    let out = add(ui);
+    ui.set_clip_rect(clip);
+    ui.set_opacity(opacity);
+    if dy > 0.0 {
+        ui.ctx().graphics_mut(|g| {
+            let list = g.entry(layer);
+            let end = list.next_idx();
+            list.transform_range(start, end, TSTransform::from_translation(vec2(0.0, dy)));
+        });
+    }
+    out
+}
+
+/// A scroll-driven ease for [`shift`]: 0 at `a`, 1 at `b`, smooth between.
+pub fn ease(a: f32, b: f32, x: f32) -> f32 {
+    smoothstep(a, b, x)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

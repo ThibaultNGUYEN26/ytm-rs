@@ -17,6 +17,13 @@ nav-resize-sidebar = Resize sidebar
 nav-sign-in = Sign in
 nav-sign-in-playlists = Sign in to see your playlists
 nav-playlists-failed = Couldn't load your playlists
+# A button in Library › Playlists that shows the playlists you hid, to show them again. { $count } is how many.
+nav-hidden-playlists = Hidden ({ $count })
+# A button in Library › Playlists: drag the playlists into an order of your own, then Save.
+nav-order-hint = Drag the playlists into the order you want, then Save.
+# Tooltips of the library's layout button: what a click switches to.
+library-layout-tall = Tall cards in a row
+library-layout-grid = Grid
 nav-load-failed = Couldn't load this page
 # Heading over the page while YouTube Music can't be reached.
 nav-offline = You're offline

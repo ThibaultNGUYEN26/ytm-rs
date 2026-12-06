@@ -40,7 +40,12 @@ dialog-download-count = Download ({ $count })
 dialog-edit-playlist = Edit playlist
 dialog-picture = Picture
 dialog-change-picture = Change picture
+# In a playlist's ⋮ menu: a picture or GIF across the top of its page, kept on this computer.
+playlist-set-banner = Set banner…
+playlist-remove-banner = Remove banner
+playlist-banner-too-big = The file is over 8 MB
 dialog-remove-picture = Remove
+dialog-reset-picture = Reset
 dialog-download-body = Tracks left to download: { $count }. Downloads run in the background and start with the current track.
 dialog-download-collection-body = Tracks left to download from “{ $title }”: { $count }. Downloads run in the background and start with the current track.
 dialog-add-duplicates-title = Already in the playlist

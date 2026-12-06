@@ -148,6 +148,12 @@ settings-animated-covers = Geanimeerde hoezen
 settings-animated-covers-desc = Animeert sommige albumhoezen in Speelt nu als Apple Music er een clip voor heeft. De zoekopdracht stuurt de titel en artiest van elk nummer naar Apple Music.
 settings-hide-videos-in-search = Video’s in zoekresultaten verbergen
 settings-hide-videos-in-search-desc = Toont alleen nummers, albums, artiesten en afspeellijsten in de resultaten.
+settings-app-icon-custom = Eigen
+settings-app-icon-choose = Afbeelding kiezen…
+settings-top-left-logo = Logo linksboven
+settings-top-left-logo-desc = Je eigen afbeelding in plaats van de rode afspeelknop naast de naam, bovenaan de zijbalk.
+settings-hide-playlist-owner = Eigenaren van afspeellijsten verbergen
+settings-hide-playlist-owner-desc = Toont onder afspeellijsten in de bibliotheek alleen het aantal nummers.
 settings-skip-non-music-parts = Delen zonder muziek overslaan
 settings-skip-non-music-parts-desc = Slaat gesprekken, sketches en sponsorstukken over die de SponsorBlock-community in muziekvideo’s markeert. Albumversies bevatten die delen niet.
 

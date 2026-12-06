@@ -319,6 +319,22 @@ impl App {
                     self.pinned.insert(0, id);
                 }
             }
+            Action::HidePlaylist(id, hide) => {
+                self.hidden_playlists.retain(|h| *h != id);
+                if hide {
+                    self.hidden_playlists.push(id);
+                }
+            }
+            Action::SetPlaylistOrder(mut order) => {
+                // Ones not shown (hidden) keep their places after those.
+                let rest: Vec<String> = self.playlist_order.iter().filter(|o| !order.contains(o)).cloned().collect();
+                order.extend(rest);
+                self.playlist_order = order;
+                self.order_draft = None;
+            }
+            Action::DraftPlaylistOrder(order) => self.order_draft = Some(order),
+            Action::PickBanner(id) => self.pick_banner(id),
+            Action::RemoveBanner(id) => self.remove_banner(&id),
             Action::Download(track) => {
                 self.toast(crate::tr!("status-downloading", title = track.title.as_str()));
                 // The song version playing for a music video: that video plays the file too.
@@ -336,7 +352,23 @@ impl App {
                 self.backend.cancel_downloads(&key);
             }
             Action::KeepDownloaded(id, on) => self.keep_downloaded(&id, on),
+            Action::QuickAdd(track, choose) => {
+                if !self.logged_in { return self.toast(crate::tr!("status-sign-in-edit")); }
+                match self.quick_playlist.clone().filter(|_| !choose) {
+                    Some((id, title)) => {
+                        self.add_to_playlist(id, std::slice::from_ref(&track), crate::ytm::Duplicates::Ask);
+                        self.like_with_plus();
+                        self.plus_done = Some(std::time::Instant::now());
+                        self.toast(crate::tr!("status-quick-added", title = title.as_str()));
+                    }
+                    None => {
+                        self.apply(Action::AddToPlaylist(vec![track]));
+                        self.plus_dialog = true;
+                    }
+                }
+            }
             Action::AddToPlaylist(tracks) => {
+                self.plus_dialog = false;
                 if !self.logged_in { return self.toast(crate::tr!("status-sign-in-edit")); }
                 // One song: YouTube Music says which playlists have it, to tick them.
                 let ticks = match &tracks[..] {
@@ -398,10 +430,12 @@ impl App {
                 // Not a picture picked for an Edit playlist that was closed since: a picker
                 // still open from then writes to the old slot.
                 self.picked_cover = Default::default();
+                let liked_cover = self.liked_cover();
                 if let Some(c) = self.current_collection().filter(|c| !c.is_album) {
+                    let thumbs = liked_cover.filter(|_| c.id == LIKED_MUSIC).unwrap_or_else(|| c.thumbs.clone());
                     self.dialog = Some(Dialog::EditPlaylist {
                         id: c.id.clone(), title: c.title.clone(), description: c.description.clone().unwrap_or_default(), privacy: None,
-                        thumbs: c.thumbs.clone(), cover: None,
+                        thumbs, cover: None,
                     });
                 }
             }

@@ -808,6 +808,11 @@ pub fn paint_cover_corners(ui: &Ui, rect: Rect, thumbs: &[Thumb], corners: Corne
 
 /// Paint the cover cropped to fill `rect` (any aspect), tinted, for full-bleed backdrops.
 pub fn paint_cover_fill(ui: &Ui, rect: Rect, thumbs: &[Thumb], tint: Color32) {
+    paint_cover_fill_rounded(ui, rect, thumbs, tint, 0.0);
+}
+
+/// [`paint_cover_fill`] with rounded corners.
+pub fn paint_cover_fill_rounded(ui: &Ui, rect: Rect, thumbs: &[Thumb], tint: Color32, radius: f32) {
     let ppp = ui.ctx().pixels_per_point();
     let px = fetch_px((rect.width().max(rect.height()) * ppp) as u32).clamp(200, 1200);
     let Some(t) = pick_thumb(thumbs, px) else { return };
@@ -816,7 +821,7 @@ pub fn paint_cover_fill(ui: &Ui, rect: Rect, thumbs: &[Thumb], tint: Color32) {
     let aspect = rect.width() / rect.height().max(1.0);
     let size = if aspect >= 1.0 { vec2(uv.width(), uv.height() / aspect) } else { vec2(uv.width() * aspect, uv.height()) };
     let url = steady_url(ui.ctx(), &t.url, px);
-    paint_remote(ui, &url, rect, 0.0, Rect::from_center_size(uv.center(), size), tint);
+    paint_remote(ui, &url, rect, radius, Rect::from_center_size(uv.center(), size), tint);
 }
 
 /// Start loading a cover at `px` without drawing it, so it's ready when it appears.
@@ -865,11 +870,23 @@ pub fn paint_disc(ui: &Ui, center: Pos2, r: f32, thumbs: &[Thumb], angle: f32, t
 
 /// Album/playlist/artist/song card with hover zoom, scrim and a play button. `pin`: see
 /// `card_menu_contents`.
-pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, acts: &mut Vec<Action>) {
-    let height = width + 58.0;
+/// How the library's tall layout asks card to be drawn (read from the context): the album's
+/// size and distance from the top, where the text starts, and the card's whole height.
+#[derive(Clone, Copy)]
+pub struct TallCard {
+    pub cover: f32,
+    pub top: f32,
+    pub text_top: f32,
+    pub height: f32,
+}
+
+pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, acts: &mut Vec<Action>) -> Response {
+    // The library's tall layout: the album smaller and lower, the text further down.
+    let tall = ui.ctx().data(|d| d.get_temp::<TallCard>(egui::Id::unique("card-tall")));
+    let height = tall.map_or(width + 58.0, |t| t.height);
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     if !ui.is_rect_visible(rect) {
-        return;
+        return resp;
     }
     let resp = named(resp, &c.title).on_hover_cursor(egui::CursorIcon::PointingHand);
     // `pointer_on`, not hovered: the play button on top takes the hover, and the
@@ -879,8 +896,9 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, a
     let cl = &look.card_look;
     // The whole picture lifting on hover, inside the space it's been given.
     let press = if resp.is_pointer_button_down_on() { look.controls.press_cards } else { 1.0 };
-    let img = Rect::from_center_size(rect.min + Vec2::splat(width / 2.0) - vec2(0.0, cl.lift_px * h), Vec2::splat(width * (1.0 + (cl.hover_scale - 1.0) * h) * press));
-    let radius = if c.round { width / 2.0 } else { theme::card_radius().min(width / 2.0) };
+    let side = tall.map_or(width, |t| t.cover);
+    let img = Rect::from_center_size(rect.min + vec2(width / 2.0, tall.map_or(0.0, |t| t.top) + side / 2.0) - vec2(0.0, cl.lift_px * h), Vec2::splat(side * (1.0 + (cl.hover_scale - 1.0) * h) * press));
+    let radius = if c.round { side / 2.0 } else { theme::card_radius().min(side / 2.0) };
     if let Some([y, blur, a]) = cl.shadow.filter(|_| cl.shadow_rest || h > 0.0) {
         soft_shadow(ui, img.translate(vec2(0.0, y)), radius, blur, if cl.shadow_rest { a } else { a * h });
     }
@@ -934,9 +952,9 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, a
     let tcolor = theme::text();
     let title = galley_wrapped(ui, &c.title, theme::weighted(cl.title_weight, cl.title_px), tcolor, width, 2);
     let title_h = title.size().y;
-    let title_pos = pos2(rect.left(), img.bottom() + 10.0);
+    let title_pos = pos2(rect.left(), tall.map_or(img.bottom() + 10.0, |t| rect.top() + t.text_top));
     galley_tipped(ui, title_pos, title, tcolor, &c.title);
-    let sub_y = img.bottom() + 14.0 + title_h;
+    let sub_y = title_pos.y + 4.0 + title_h;
     // A playlist kept downloaded is marked at the start of its subtitle.
     let mark_w = if kept_downloaded(ui, &c.target) { DOWNLOAD_MARK_W } else { 0.0 };
     if mark_w > 0.0 {
@@ -961,6 +979,7 @@ pub fn card(ui: &mut Ui, c: &Card, width: f32, liked: bool, pin: Option<bool>, a
     } else if resp.clicked() && !more.clicked() {
         acts.push(Action::Open(c.target.clone()));
     }
+    resp
 }
 
 /// Whether the playlist `target` is kept downloaded (its menu's Keep downloaded).
@@ -1055,6 +1074,22 @@ pub fn card_menu_contents(ui: &mut Ui, c: &Card, liked: bool, pin: Option<bool>,
                 && menu_action(ui, Some(if pinned { icon::PIN_OFF } else { icon::PIN }), if pinned { crate::tr!("widget-unpin-playlist") } else { crate::tr!("widget-pin-playlist") })
             {
                 acts.push(Action::Pin(id.clone(), !pinned));
+            }
+            // In the library, a playlist can be left out of it, and shown again from there.
+            if let (Some(_), Target::Playlist(id)) = (pin, t) {
+                let hidden = ui.ctx().data(|d| d.get_temp::<std::sync::Arc<Vec<String>>>(egui::Id::unique("hidden-playlists"))).is_some_and(|h| h.contains(id));
+                if menu_action(ui, None, if hidden { crate::tr!("widget-show-playlist") } else { crate::tr!("widget-hide-playlist") }) {
+                    acts.push(Action::HidePlaylist(id.clone(), !hidden));
+                }
+            }
+            // In the library's tall layout, a card's background picture changes from its menu.
+            if let Some((key, own)) = super::tall::menu_state(ui, c) {
+                if menu_action(ui, None, crate::tr!("widget-set-background")) {
+                    acts.push(Action::PickBanner(key.clone()));
+                }
+                if own && menu_action(ui, Some(icon::X), crate::tr!("widget-remove-background")) {
+                    acts.push(Action::RemoveBanner(key));
+                }
             }
             if super::actions::shareable(t) {
                 menu_divider(ui);

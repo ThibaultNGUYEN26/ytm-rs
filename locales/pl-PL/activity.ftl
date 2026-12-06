@@ -23,6 +23,7 @@ status-sign-in-create = Zaloguj się, aby tworzyć playlisty
 status-sign-in-save = Zaloguj się, aby zapisywać w bibliotece
 status-sign-in-subscribe = Zaloguj się, aby subskrybować
 status-sign-in-upload = Zaloguj się, aby przesyłać muzykę
+status-picture-failed = Nie udało się użyć tego obrazu: { $error }
 status-upload-formats = YouTube Music obsługuje tylko pliki MP3, M4A, FLAC, OGG i WMA
 status-uploading = Przesyłanie utworów: { $count }…
 status-liking = Dodawanie polubień: { $count }…

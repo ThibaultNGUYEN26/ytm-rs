@@ -148,6 +148,14 @@ settings-animated-covers = Pochettes animées
 settings-animated-covers-desc = Anime certaines pochettes dans la lecture en cours si Apple Music fournit un clip. La recherche envoie le titre et l’artiste de chaque morceau à Apple Music.
 settings-hide-videos-in-search = Masquer les vidéos dans la recherche
 settings-hide-videos-in-search-desc = Affiche uniquement les titres, albums, artistes et playlists dans les résultats.
+settings-app-icon-custom = Personnalisée
+settings-app-icon-choose = Choisir une image…
+settings-top-left-logo = Logo en haut à gauche
+settings-top-left-logo-desc = Ta propre image à la place du bouton de lecture rouge à côté du nom, en haut de la barre latérale.
+settings-hide-playlist-owner = Masquer les propriétaires de playlists
+settings-hide-playlist-owner-desc = Affiche uniquement le nombre de titres sous les playlists de la bibliothèque.
+settings-quick-add-like = Aimer les titres ajoutés avec +
+settings-quick-add-like-desc = Ajouter un titre avec le + de la barre de lecture l'ajoute aussi à vos titres aimés.
 settings-skip-non-music-parts = Ignorer les passages sans musique
 settings-skip-non-music-parts-desc = Saute les dialogues, interludes et passages sponsorisés signalés dans les clips par la communauté SponsorBlock. Les versions d’album n’en contiennent pas.
 

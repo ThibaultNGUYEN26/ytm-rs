@@ -51,6 +51,9 @@ player-translation-language = Translation · { $language }
 player-nothing-playing = Nothing playing
 player-full-window = Full window
 player-more = More
+# The + in the bar: adds the song to the playlist it was last used with. { $title } is its name.
+player-quick-add = Add to { $title } (right-click to pick another)
+player-quick-add-pick = Add to a playlist; it is then remembered for the next song
 player-less = Less
 player-volume-level = Volume { $percent }%
 player-speed-pitch-details = { $name } · { $details }

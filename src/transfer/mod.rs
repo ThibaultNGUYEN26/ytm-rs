@@ -478,12 +478,12 @@ impl Transfer {
         Some(self.job.lock().unwrap().as_ref()?.doubts.len() - 1)
     }
 
-    /// Keep the current picks for every song not reviewed yet.
-    pub fn finish_review(&self) {
+    /// Settle every song not reviewed yet with `rest` (Keep: the current picks).
+    pub fn finish_review(&self, rest: Decision) {
         let mut guard = self.job.lock().unwrap();
         let Some(job) = guard.as_mut() else { return };
         for d in &mut job.doubts {
-            d.decision.get_or_insert(Decision::Keep);
+            d.decision.get_or_insert(rest);
         }
         self.review_done.notify_one();
     }

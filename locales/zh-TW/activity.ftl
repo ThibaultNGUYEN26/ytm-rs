@@ -22,6 +22,7 @@ status-sign-in-create = 登入以建立播放清單
 status-sign-in-save = 登入以儲存到媒體庫
 status-sign-in-subscribe = 登入以訂閱
 status-sign-in-upload = 登入以上傳音樂
+status-picture-failed = 無法使用該圖片：{ $error }
 status-upload-formats = YouTube Music 只接受 MP3、M4A、FLAC、OGG 和 WMA 格式
 status-uploading = 正在上傳曲目：{ $count }…
 status-liking = 正在將 { $count } 首歌曲標為喜歡…

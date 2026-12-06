@@ -148,6 +148,12 @@ settings-animated-covers = 애니메이션 표지
 settings-animated-covers-desc = 일부 앨범의 커버는 Apple Music에 클립이 있는 지금 재생 중으로 이동됩니다. 이를 찾으면 각 노래의 제목과 아티스트가 Apple Music으로 전송됩니다.
 settings-hide-videos-in-search = 검색에서 동영상 숨기기
 settings-hide-videos-in-search-desc = 검색결과에는 노래, 앨범, 아티스트, 재생목록만 표시됩니다.
+settings-app-icon-custom = 사용자 지정
+settings-app-icon-choose = 이미지 선택…
+settings-top-left-logo = 왼쪽 위 로고
+settings-top-left-logo-desc = 사이드바 위쪽 이름 옆의 빨간 재생 버튼 대신 내 이미지를 표시합니다.
+settings-hide-playlist-owner = 재생목록 소유자 숨기기
+settings-hide-playlist-owner-desc = 라이브러리의 재생목록 아래에 곡 수만 표시됩니다.
 settings-skip-non-music-parts = 음악이 아닌 부분 건너뛰기
 settings-skip-non-music-parts-desc = SponsorBlock 커뮤니티에서 표시한 대로 뮤직 비디오에서 대화, 촌극, 스폰서 브레이크를 뛰어넘으세요. 앨범곡은 없습니다.
 

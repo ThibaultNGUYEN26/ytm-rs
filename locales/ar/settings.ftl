@@ -148,6 +148,12 @@ settings-animated-covers = الأغلفة المتحركة
 settings-animated-covers-desc = تتحرك أغلفة بعض الألبومات في شاشة قيد التشغيل الآن عندما يتوفر لها مقطع لدى Apple Music. ويتطلب العثور عليها إرسال عنوان كل أغنية واسم الفنان إلى Apple Music.
 settings-hide-videos-in-search = إخفاء مقاطع الفيديو في البحث
 settings-hide-videos-in-search-desc = إظهار الأغاني والألبومات والفنانين وقوائم التشغيل فقط في نتائج البحث.
+settings-app-icon-custom = مخصص
+settings-app-icon-choose = اختيار صورة…
+settings-top-left-logo = الشعار في أعلى اليسار
+settings-top-left-logo-desc = صورتك بدلاً من زر التشغيل الأحمر بجانب الاسم، أعلى الشريط الجانبي.
+settings-hide-playlist-owner = إخفاء أصحاب قوائم التشغيل
+settings-hide-playlist-owner-desc = عرض عدد المقاطع فقط تحت قوائم التشغيل في مكتبتك.
 settings-skip-non-music-parts = تخطّي الأجزاء غير الموسيقية
 settings-skip-non-music-parts-desc = القفز فوق الحديث والمشاهد التمثيلية وفواصل الرعاة في مقاطع الفيديو الموسيقية، وفق ما حدّده مجتمع SponsorBlock. ولا تحتوي أغاني الألبومات على أيٍّ منها.
 

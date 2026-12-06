@@ -148,6 +148,12 @@ settings-animated-covers = 动画封面
 settings-animated-covers-desc = 某些专辑的封面会移至“正在播放”，其中 Apple Music 提供了这些专辑的剪辑。找到它们会将每首歌曲的标题和艺术家发送到 Apple Music。
 settings-hide-videos-in-search = 隐藏搜索中的视频
 settings-hide-videos-in-search-desc = 搜索结果中仅包含歌曲、专辑、艺术家和播放列表。
+settings-app-icon-custom = 自定义
+settings-app-icon-choose = 选择图片…
+settings-top-left-logo = 左上角徽标
+settings-top-left-logo-desc = 用你自己的图片替换侧边栏顶部名称旁的红色播放按钮。
+settings-hide-playlist-owner = 隐藏播放列表所有者
+settings-hide-playlist-owner-desc = 在媒体库的播放列表下方仅显示歌曲数量。
 settings-skip-non-music-parts = 跳过非音乐部分
 settings-skip-non-music-parts-desc = 跳过音乐视频中的谈话、短剧和赞助商中断，如 SponsorBlock 社区所标记。专辑里的歌曲都没有。
 

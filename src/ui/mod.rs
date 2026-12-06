@@ -8,6 +8,8 @@ mod account;
 mod actions;
 mod arrive;
 mod autoscroll;
+mod banner;
+mod tall;
 mod bar_swipe;
 mod collections;
 mod colorpick;
@@ -292,6 +294,17 @@ pub enum Action {
     Share(Target),
     /// Keep a playlist at the top of the sidebar and Library › Playlists (true), or not.
     Pin(String, bool),
+    /// Leave a playlist out of the sidebar and Library › Playlists (true), or show it again.
+    HidePlaylist(String, bool),
+    /// The playlists in the order they were dragged into, in the library.
+    SetPlaylistOrder(Vec<String>),
+    /// The order being made while ordering the playlists, not kept until Save.
+    DraftPlaylistOrder(Vec<String>),
+    /// Pick a banner picture or GIF for a playlist's page, or take its banner away.
+    PickBanner(String),
+    /// The bar's +: add the song to the playlist used last (true: pick one instead).
+    QuickAdd(Track, bool),
+    RemoveBanner(String),
     AddToPlaylist(Vec<Track>),
     /// Rows (indices into the open playlist) to take out of it.
     RemoveFromPlaylist(Vec<usize>),
@@ -448,6 +461,18 @@ pub struct Channels {
 /// its answer (works, message).
 type ProxyTest = Option<Option<(bool, String)>>;
 type PickedCover = (String, anyhow::Result<Vec<u8>>);
+
+/// The picture picked in Settings for the app icon or the top-left logo, as read from its file.
+type PickedIcon = anyhow::Result<Vec<u8>>;
+
+/// The top-left logo picked in Settings: the image's URI and its PNG.
+type BrandLogo = (String, Arc<[u8]>);
+
+/// Each logo gets an image URI of its own, so the one shown is never a logo from before.
+fn new_brand_logo(png: Vec<u8>) -> BrandLogo {
+    static LOGOS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    (format!("bytes://brand-logo/{}.png", LOGOS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)), png.into())
+}
 
 pub struct App {
     backend: Backend,
@@ -612,6 +637,17 @@ pub struct App {
     /// A picture chosen for Edit playlist, made a cover (`art::playlist_cover`) on the
     /// picker's thread, with the playlist it's for.
     picked_cover: Arc<std::sync::Mutex<Option<PickedCover>>>,
+    /// A picture chosen in Settings for the app icon, read on the picker's thread.
+    picked_icon: Arc<std::sync::Mutex<Option<PickedIcon>>>,
+    /// The same for the top-left logo.
+    picked_logo: Arc<std::sync::Mutex<Option<PickedIcon>>>,
+    /// Playlists' own banners, and the one a picker is choosing now.
+    banners: banner::Banners,
+    picked_banner: banner::Picked,
+    /// Banner pictures replaced or removed, for the image cache to let go of.
+    banner_stale: Vec<String>,
+    /// Shown in the sidebar's top left instead of the red play button.
+    brand_logo: Option<BrandLogo>,
     liked: HashSet<String>,
     /// Settings › Downloads › Download liked songs: Liked Music kept downloaded.
     download_liked: bool,
@@ -641,6 +677,15 @@ pub struct App {
     sidebar_cache: Option<Vec<Card>>,
     /// Playlists kept at the top of the sidebar and Library › Playlists, last pinned first.
     pinned: Vec<String>,
+    /// The playlists' ids in the order the listener dragged them into; ones not in it come
+    /// first, as YouTube Music lists them.
+    playlist_order: Vec<String>,
+    /// Library › Playlists is being ordered: the order so far, until Save or Cancel.
+    order_draft: Option<Vec<String>>,
+    /// Playlists left out of the sidebar and Library › Playlists.
+    hidden_playlists: Vec<String>,
+    /// Library › Playlists shows the hidden ones too, dimmed, to be shown again.
+    show_hidden_playlists: bool,
 
     // playback
     /// Where long tracks (podcast episodes, mixes) were left, to pick up from there.
@@ -706,6 +751,18 @@ pub struct App {
     /// background while it's on screen.
     clip_art: Option<(String, crate::art::Art)>,
     hide_search_videos: bool,
+    /// The library's cards on tall cards in one row that scrolls sideways, instead of a grid.
+    library_tall: bool,
+    /// Library playlist cards without the owner's name.
+    hide_playlist_owner: bool,
+    /// The playlist the bar's + adds to: its id and title, the last one a song was added to with it.
+    quick_playlist: Option<(String, String)>,
+    /// Adding with the bar's + also likes the song.
+    quick_add_like: bool,
+    /// The Add to playlist dialog open now came from the bar's +: what's picked in it is the new target.
+    plus_dialog: bool,
+    /// When the bar's + last added a song: it shows a tick for a moment.
+    plus_done: Option<std::time::Instant>,
     /// Leave explicit songs out of lists and the queue.
     hide_explicit: bool,
     /// Podcast shows and episodes on Home, in search and in the library.
@@ -1040,6 +1097,7 @@ impl App {
         let discord_enabled = get("discord_enabled").is_none_or(|v| v == "1");
         let remote_enabled = get("remote_enabled").is_some_and(|v| v == "1");
         let app_icon = crate::appicon::load(backend.data_dir());
+        let brand_logo = crate::appicon::load_logo(backend.data_dir()).map(new_brand_logo);
         let offline_playlist_scope = backend.playlist_cache_scope();
         let offline_playlists = offline_playlists::Snapshots::load(backend.data_dir(), offline_playlist_scope.as_ref());
         let wgpu_renderer = crate::renderer::load(backend.data_dir()) == crate::renderer::Renderer::Wgpu;
@@ -1177,6 +1235,12 @@ impl App {
             all_downloaded: HashMap::new(),
             picked_uploads: Default::default(),
             picked_cover: Default::default(),
+            picked_icon: Default::default(),
+            picked_logo: Default::default(),
+            banners: HashMap::new(),
+            picked_banner: Default::default(),
+            banner_stale: Vec::new(),
+            brand_logo,
             liked: HashSet::new(),
             download_liked: get("download_liked").is_some_and(|v| v == "1"),
             kept_downloaded: get("kept_downloaded").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
@@ -1194,6 +1258,10 @@ impl App {
             switching_to: None,
             sidebar_cache: None,
             pinned: get("pinned_playlists").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
+            playlist_order: get("playlist_order").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
+            hidden_playlists: get("hidden_playlists").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
+            order_draft: None,
+            show_hidden_playlists: false,
             resume: get("resume_points").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
             left_from: None,
             picked: false,
@@ -1234,6 +1302,12 @@ impl App {
             cover_clip: None,
             clip_art: None,
             hide_search_videos: get("hide_search_videos").is_some_and(|v| v == "1"),
+            library_tall: get("library_tall").is_some_and(|v| v == "1"),
+            hide_playlist_owner: get("hide_playlist_owner").is_some_and(|v| v == "1"),
+            quick_playlist: get("quick_playlist").and_then(|j| serde_json::from_str(&j).ok()),
+            quick_add_like: get("quick_add_like").is_some_and(|v| v == "1"),
+            plus_dialog: false,
+            plus_done: None,
             hide_explicit,
             show_podcasts,
             show_comments,
@@ -1505,7 +1579,9 @@ impl App {
         {
             app.account_name = c.name;
             app.account_avatar = c.avatar;
-            app.sidebar_cache = Some(c.playlists).filter(|p| !p.is_empty());
+            let mut playlists = c.playlists;
+            app.show_liked_cover(&mut playlists);
+            app.sidebar_cache = Some(playlists).filter(|p| !p.is_empty());
         }
         // Last launch's Home, so it shows at once; the request above replaces it.
         if let Some(c) = std::fs::read(app.backend.data_dir().join(HOME_CACHE))
@@ -1995,6 +2071,9 @@ impl eframe::App for App {
         if !files.is_empty() {
             self.upload_files(files);
         }
+        self.use_picked_icon(ctx);
+        self.use_picked_logo(ctx);
+        self.use_picked_banner(ctx);
         transfer::poll(self, ctx, now);
         let wayland = integrations::is_wayland(frame);
         // Opened again, or a link, before a launch at sign-in has hidden itself: it stays out.
@@ -2199,6 +2278,8 @@ impl eframe::App for App {
             false => Vec::new(),
         });
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("kept-downloaded"), kept));
+        // For a playlist card's menu: Hide, or Show again.
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("hidden-playlists"), Arc::new(self.hidden_playlists.clone())));
         // The file can change with nothing else going on here.
         if self.accent_source == AccentSource::File {
             ctx.request_repaint_after(Duration::from_secs(2));
@@ -2574,10 +2655,16 @@ impl eframe::App for App {
         storage.set_string("ambient_light", b(self.ambient_light));
         storage.set_string("animated_covers", b(self.animated_covers));
         storage.set_string("hide_search_videos", b(self.hide_search_videos));
+        storage.set_string("hide_playlist_owner", b(self.hide_playlist_owner));
+        storage.set_string("library_tall", b(self.library_tall));
+        storage.set_string("quick_playlist", serde_json::to_string(&self.quick_playlist).unwrap_or_default());
+        storage.set_string("quick_add_like", b(self.quick_add_like));
         storage.set_string("hide_explicit", b(self.hide_explicit));
         self.rating_settings.save(storage);
         storage.set_string("list_sorts", serde_json::to_string(&self.find.sorts).unwrap_or_default());
         storage.set_string("pinned_playlists", serde_json::to_string(&self.pinned).unwrap_or_default());
+        storage.set_string("playlist_order", serde_json::to_string(&self.playlist_order).unwrap_or_default());
+        storage.set_string("hidden_playlists", serde_json::to_string(&self.hidden_playlists).unwrap_or_default());
         storage.set_string("podcasts", b(self.show_podcasts));
         storage.set_string("comments", b(self.show_comments));
         storage.set_string("restricted_mode", b(self.restricted_mode));

@@ -16,9 +16,9 @@ discord-rich-presence = "1.1.0"
 eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu_no_default_features", "default_fonts", "system_fonts", "links", "clipboard", "accesskit", "persistence", "wayland", "x11"] }
 egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
-egui_extras = { version = "0.37.0", default-features = false, features = ["image"] }
+egui_extras = { version = "0.37.0", default-features = false, features = ["image", "gif"] }
 env_logger = { version = "0.11.11", default-features = false, features = ["humantime"] }
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 localzone = "0.3.1"
 log = "0.4.34"
 memmap2 = "0.9.11"

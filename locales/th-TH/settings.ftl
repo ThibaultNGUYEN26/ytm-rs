@@ -148,6 +148,12 @@ settings-animated-covers = ปกภาพเคลื่อนไหว
 settings-animated-covers-desc = เพลงคัฟเวอร์ของบางอัลบั้มย้ายไปอยู่ใน "กำลังเล่น" ซึ่ง Apple Music มีคลิปสำหรับพวกเขา การค้นหาเพลงเหล่านั้นจะส่งชื่อเพลงและศิลปินแต่ละเพลงไปที่ Apple Music
 settings-hide-videos-in-search = ซ่อนวิดีโอในการค้นหา
 settings-hide-videos-in-search-desc = เฉพาะเพลง อัลบั้ม ศิลปิน และเพลย์ลิสต์ในผลการค้นหา
+settings-app-icon-custom = กำหนดเอง
+settings-app-icon-choose = เลือกรูปภาพ…
+settings-top-left-logo = โลโก้มุมซ้ายบน
+settings-top-left-logo-desc = ใช้รูปของคุณเองแทนปุ่มเล่นสีแดงข้างชื่อ ที่ด้านบนของแถบด้านข้าง
+settings-hide-playlist-owner = ซ่อนเจ้าของเพลย์ลิสต์
+settings-hide-playlist-owner-desc = แสดงเฉพาะจำนวนเพลงใต้เพลย์ลิสต์ในคลังของคุณ
 settings-skip-non-music-parts = ข้ามส่วนที่ไม่ใช่เพลง
 settings-skip-non-music-parts-desc = กระโดดข้ามการพูดคุย การละเล่น และการพักสปอนเซอร์ในมิวสิกวิดีโอ ตามที่ชุมชน SponsorBlock ทำเครื่องหมายไว้ เพลงในอัลบั้มไม่มีเลย
 

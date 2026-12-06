@@ -56,6 +56,10 @@ pub struct Setup {
     pub signed_out_query: Option<String>,
     /// The review is open; until then the song list stays up so the matches can be looked over.
     reviewing: bool,
+    /// "Transfer all": what's still to copy, one after another.
+    queue: std::collections::VecDeque<(Source, Dest)>,
+    /// The whole library run: playlists finished, failed, and the total.
+    batch: (usize, usize, usize),
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -278,6 +282,7 @@ fn setup(app: &mut App, ui: &mut Ui) {
     let gap = 18.0;
     let left_w = if wide { (ui.available_width() - gap) * 0.58 } else { ui.available_width() };
     let mut start = false;
+    let mut all = false;
     let mut body = |ui: &mut Ui, col: usize| {
         if col == 0 {
             settings_card(ui, |ui| {
@@ -310,6 +315,13 @@ fn setup(app: &mut App, ui: &mut Ui) {
                     Account::SignedOut | Account::Failed(_) => {
                         dim(ui, crate::tr!("transfer-spotify-sign-in-desc"));
                     }
+                }
+                if library.len() > 1 {
+                    ui.add_space(10.0);
+                    if pill(ui, &crate::tr!("transfer-all-library", count = library.len()), None, false).clicked() {
+                        all = true;
+                    }
+                    dim(ui, crate::tr!("transfer-all-library-desc"));
                 }
                 ui.add_space(14.0);
                 dim(ui, crate::tr!("transfer-paste-link"));
@@ -398,6 +410,16 @@ fn setup(app: &mut App, ui: &mut Ui) {
         body(ui, 0);
         ui.add_space(gap);
         body(ui, 1);
+    }
+    if all {
+        // Each one goes where its own page would offer: likes to Liked Music, the rest to
+        // new private playlists.
+        app.xfer.queue = library
+            .iter()
+            .filter(|e| e.count != Some(0))
+            .map(|e| (e.source.clone(), if likes_like(e) { Dest::Liked } else { Dest::Playlist(crate::tr!("transfer-from-spotify", name = e.name.as_str())) }))
+            .collect();
+        app.xfer.batch = (0, app.xfer.queue.len(), 0);
     }
     // Dev hook: YTM_TRANSFER_START=liked|playlist starts as soon as something is chosen.
     if !app.xfer.dev
@@ -780,6 +802,8 @@ fn apply_controls(app: &mut App, pause: bool, cancel: bool, paused: bool) {
         app.transfer.set_paused(!paused);
     }
     if cancel {
+        app.xfer.queue.clear();
+        app.xfer.batch = Default::default();
         app.transfer.cancel();
         app.toast(crate::tr!("transfer-cancelled"));
     }
@@ -1146,7 +1170,7 @@ fn review(app: &mut App, ui: &mut Ui) {
         xfer.decide(at, d);
         app.xfer.pick = None;
     } else if finish {
-        xfer.finish_review();
+        xfer.finish_review(Decision::Keep);
     }
 }
 
@@ -1503,6 +1527,36 @@ pub fn sidebar_card(app: &mut App, ui: &mut Ui, collapsed: bool, fade: f32, icon
     }
 }
 
+/// Moves "Transfer all" along: a finished or failed copy makes way for the next, and the
+/// songs a copy is unsure of are left out (a review would stop the whole run). True when
+/// this frame was spent on it.
+fn batch_step(app: &mut App, phase: &Option<Phase>) -> bool {
+    let xfer = app.transfer.clone();
+    match phase {
+        Some(Phase::Review) => {
+            xfer.finish_review(Decision::Skip);
+            return true;
+        }
+        Some(Phase::Done) => app.xfer.batch.0 += 1,
+        Some(Phase::Failed(_)) => app.xfer.batch.2 += 1,
+        Some(_) => return false,
+        None => {}
+    }
+    xfer.dismiss();
+    app.xfer.seen = None;
+    app.xfer.reviewing = false;
+    match app.xfer.queue.pop_front() {
+        Some((source, dest)) => xfer.start(&app.backend, source, dest, false),
+        None => {
+            let (done, total, failed) = std::mem::take(&mut app.xfer.batch);
+            app.request_library();
+            app.request_liked(true);
+            app.toast(if failed == 0 { crate::tr!("transfer-all-done", done = done, total = total) } else { crate::tr!("transfer-all-done-failed", done = done, total = total, failed = failed) });
+        }
+    }
+    true
+}
+
 /// Once a frame: tell the user when the transfer needs them or finished.
 pub fn poll(app: &mut App, ctx: &egui::Context, now: f64) {
     // Dev hook: YTM_TRANSFER_LINK=<link> fills in the playlist link.
@@ -1519,6 +1573,9 @@ pub fn poll(app: &mut App, ctx: &egui::Context, now: f64) {
             None => (None, String::new(), 0),
         }
     };
+    if app.xfer.batch.1 > 0 && batch_step(app, &phase) {
+        return;
+    }
     if let Some(t) = app.xfer.done_at.filter(|_| phase == Some(Phase::Done)) {
         // Redraw once more when the card is due to leave.
         if now - t < DONE_LINGER {

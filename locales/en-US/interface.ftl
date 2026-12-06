@@ -89,6 +89,8 @@ ui-recently-liked = Recently liked
 ui-recently-played = Recently played
 ui-recently-added = Recently added
 ui-custom-order = Custom order
+# An option in Library › Playlists' sort menu: drag the playlists into an order of your own.
+ui-customize = Customize
 ui-newest-first = Newest first
 ui-oldest-first = Oldest first
 ui-recent = Recent

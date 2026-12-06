@@ -37,6 +37,12 @@ fn is_http(uri: &str) -> bool {
 /// A downloaded song's cover, read from its file: this and the song's id.
 pub const FILE_COVER: &str = "song-cover://";
 
+/// The picture picked for Liked Music, in the data folder: this and a number that changes
+/// with the picture, so the old one isn't shown from the cache.
+pub const LIKED_COVER: &str = "liked-cover://";
+/// Its file name in the data folder.
+pub const LIKED_COVER_FILE: &str = "liked_cover.jpg";
+
 pub struct HttpImages {
     backend: Backend,
     cache: Arc<Mutex<HashMap<String, Entry>>>,
@@ -111,7 +117,7 @@ impl BytesLoader for HttpImages {
     }
 
     fn load(&self, _ctx: &egui::Context, uri: &str) -> BytesLoadResult {
-        if !is_http(uri) && !uri.starts_with(FILE_COVER) {
+        if !is_http(uri) && !uri.starts_with(FILE_COVER) && !uri.starts_with(LIKED_COVER) {
             return Err(LoadError::NotSupported);
         }
         let mut cache = self.cache.lock().unwrap();
@@ -136,6 +142,16 @@ impl BytesLoader for HttpImages {
         let file = disk_path(&self.dir, &uri);
         self.backend.spawn(async move {
             // From the song's file, which is kept anyway: not copied to the disk cache.
+            if uri.starts_with(LIKED_COVER) {
+                let path = backend.data_dir().join(LIKED_COVER_FILE);
+                let entry = match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+                    Ok(Ok(bytes)) => Entry::Ready(Arc::from(bytes), None),
+                    _ => Entry::Failed("no picture picked".into(), Instant::now()),
+                };
+                store(&cache, &uri, entry);
+                backend.wake();
+                return;
+            }
             if let Some(id) = uri.strip_prefix(FILE_COVER).map(str::to_owned) {
                 let entry = match tokio::task::spawn_blocking(move || crate::downloads::cover(&id)).await {
                     Ok(Some(bytes)) => Entry::Ready(Arc::from(bytes), None),
@@ -244,7 +260,7 @@ impl TextureLoader for Textures {
     fn load(&self, ctx: &egui::Context, uri: &str, options: TextureOptions, size_hint: SizeHint) -> TextureLoadResult {
         // Also the bundled theme covers and icon previews: egui's own loader would keep
         // each one decoded, as well as its texture, until the app closes.
-        if !is_http(uri) && !uri.starts_with(FILE_COVER) && !uri.starts_with("bytes://theme-cover/") && !uri.starts_with("bytes://app-icon/") {
+        if !is_http(uri) && !uri.starts_with(FILE_COVER) && !uri.starts_with(LIKED_COVER) && !uri.starts_with("bytes://theme-cover/") && !uri.starts_with("bytes://app-icon/") {
             return Err(LoadError::NotSupported);
         }
         {

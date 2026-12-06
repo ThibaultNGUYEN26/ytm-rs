@@ -148,6 +148,12 @@ settings-animated-covers = Animasyonlu kapaklar
 settings-animated-covers-desc = Bazı albümlerin kapakları, Apple Music'in onlar için bir klibinin bulunduğu Şimdi yürütülüyor'a taşınır. Bunları bulduğunuzda her şarkının adı ve sanatçısı Apple Music'e gönderilir.
 settings-hide-videos-in-search = Aramada videoları gizle
 settings-hide-videos-in-search-desc = Arama sonuçlarında yalnızca şarkılar, albümler, sanatçılar ve çalma listeleri.
+settings-app-icon-custom = Özel
+settings-app-icon-choose = Görsel seç…
+settings-top-left-logo = Sol üstteki logo
+settings-top-left-logo-desc = Kenar çubuğunun üstünde, adın yanındaki kırmızı oynat düğmesi yerine kendi görselin.
+settings-hide-playlist-owner = Çalma listesi sahiplerini gizle
+settings-hide-playlist-owner-desc = Kitaplığındaki çalma listelerinin altında yalnızca şarkı sayısını gösterir.
 settings-skip-non-music-parts = Müzik dışı kısımları atla
 settings-skip-non-music-parts-desc = SponsorBlock topluluğu tarafından işaretlendiği gibi, müzik videolarındaki konuşmaların, skeçlerin ve sponsorluk aralarının üzerinden geçin. Albüm şarkılarında hiç yok.
 

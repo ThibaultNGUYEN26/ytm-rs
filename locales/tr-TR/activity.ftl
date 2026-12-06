@@ -21,6 +21,7 @@ status-sign-in-create = Çalma listeleri oluşturmak için oturum açın
 status-sign-in-save = Kitaplığa kaydetmek için oturum açın
 status-sign-in-subscribe = Abone olmak için oturum açın
 status-sign-in-upload = Müzik yüklemek için oturum açın
+status-picture-failed = Bu görsel kullanılamadı: { $error }
 status-upload-formats = YouTube Music yalnızca MP3, M4A, FLAC, OGG ve WMA dosyalarını alır
 status-uploading = Parçalar yükleniyor: { $count }…
 status-liking = Parçaları beğenmek: { $count }…

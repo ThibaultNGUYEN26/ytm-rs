@@ -185,6 +185,8 @@ settings-animated-covers = Sampul bergerak
 settings-animated-covers-desc = Sampul beberapa album bergerak di layar Sedang diputar kalau Apple Music punya klip-nya.
 settings-hide-videos-in-search = Sembunyikan video dari pencarian
 settings-hide-videos-in-search-desc = Hasil pencarian hanya menampilkan lagu, album, artis, dan playlist.
+settings-hide-playlist-owner = Sembunyikan pemilik playlist
+settings-hide-playlist-owner-desc = Hanya tampilkan jumlah lagu di bawah playlist di pustaka.
 settings-skip-non-music-parts = Lewati bagian non-musik
 settings-skip-non-music-parts-desc = Lompati bagian percakapan, skit, dan jeda sponsor pada video musik berdasarkan penanda komunitas SponsorBlock. Tidak berlaku untuk versi album lagu.
 
@@ -325,6 +327,10 @@ settings-preview-desc = Tampilannya di taskbar dan di tray.
 settings-app-icon-named = Ikon aplikasi: { $name }
 
 # The app icons' names. "YT Music" and "Fluent" stay as they are.
+settings-app-icon-custom = Kustom
+settings-app-icon-choose = Pilih gambar…
+settings-top-left-logo = Logo kiri atas
+settings-top-left-logo-desc = Gambarmu sendiri sebagai pengganti tombol putar merah di samping nama, di bagian atas sidebar.
 settings-app-icon-classic = Klasik
 settings-app-icon-smile-ring = Cincin senyum
 settings-app-icon-rust-gear = Roda gigi Rust

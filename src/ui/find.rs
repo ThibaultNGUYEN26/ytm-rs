@@ -36,6 +36,8 @@ pub enum Sort {
     Duration,
     /// The list's own order turned around: oldest first, where it comes newest first.
     Reversed,
+    /// The Library's playlists in the order dragged into (see `collections::arrange`).
+    Custom,
 }
 
 /// What's being looked for, in one list at a time: another list starts empty. Sorts
@@ -254,7 +256,8 @@ fn list_id(page: &Page) -> Option<String> {
 /// alike keep the list's own order. Songs without an artist, album or length go last.
 fn sort_rows(rows: &mut [usize], tracks: &[Track], sort: Sort) {
     match sort {
-        Sort::Default => {}
+        // Custom is only the Library's playlists', in `cards`.
+        Sort::Default | Sort::Custom => {}
         Sort::Reversed => rows.reverse(),
         Sort::Duration => rows.sort_by_key(|&i| tracks[i].duration.unwrap_or(u32::MAX)),
         Sort::TitleDesc => rows.sort_by_cached_key(|&i| std::cmp::Reverse(fold(&tracks[i].title))),

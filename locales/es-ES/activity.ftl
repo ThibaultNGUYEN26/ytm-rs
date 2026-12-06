@@ -21,6 +21,7 @@ status-sign-in-create = Inicia sesión para crear listas
 status-sign-in-save = Inicia sesión para guardar en la biblioteca
 status-sign-in-subscribe = Inicia sesión para suscribirte
 status-sign-in-upload = Inicia sesión para subir música
+status-picture-failed = No se pudo usar esa imagen: { $error }
 status-upload-formats = YouTube Music solo admite MP3, M4A, FLAC, OGG y WMA
 status-uploading = Subiendo canciones: { $count }…
 status-liking = Guardando «Me gusta»: { $count }…

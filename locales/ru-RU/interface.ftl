@@ -85,6 +85,7 @@ ui-recently-liked = Недавно понравились
 ui-recently-played = Недавно прослушанные
 ui-recently-added = Недавно добавленные
 ui-custom-order = Свой порядок
+ui-customize = Настроить
 ui-newest-first = Сначала новые
 ui-oldest-first = Сначала старые
 ui-recent = Недавние

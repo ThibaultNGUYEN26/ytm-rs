@@ -85,6 +85,7 @@ ui-recently-liked = Đã thích gần đây
 ui-recently-played = Đã chơi gần đây
 ui-recently-added = Đã thêm gần đây
 ui-custom-order = Đơn hàng tùy chỉnh
+ui-customize = Tùy chỉnh
 ui-newest-first = Mới nhất đầu tiên
 ui-oldest-first = Cũ nhất đầu tiên
 ui-recent = Gần đây

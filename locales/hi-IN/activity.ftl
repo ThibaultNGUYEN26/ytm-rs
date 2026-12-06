@@ -21,6 +21,7 @@ status-sign-in-create = प्लेलिस्ट बनाने के ल�
 status-sign-in-save = लाइब्रेरी में सहेजने के लिए साइन इन करें
 status-sign-in-subscribe = सदस्यता लेने के लिए साइन इन करें
 status-sign-in-upload = संगीत अपलोड करने के लिए साइन इन करें
+status-picture-failed = वह तस्वीर इस्तेमाल नहीं हो सकी: { $error }
 status-upload-formats = YouTube Music केवल MP3, M4A, FLAC, OGG और WMA फ़ाइलें लेता है
 status-uploading = ट्रैक अपलोड हो रहा है: { $count }…
 status-liking = पसंदीदा ट्रैक: { $count }…

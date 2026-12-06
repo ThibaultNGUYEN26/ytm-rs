@@ -348,6 +348,7 @@ impl App {
                 }).collect();
                 // One deleted here, waiting on its Undo, stays out.
                 l.playlists.retain(|c| !matches!(&c.target, Target::Playlist(p) if self.deleting_soon(p)));
+                self.show_liked_cover(&mut l.playlists);
                 self.library = Some(l);
                 for id in edited {
                     self.sync_card_count(&id);

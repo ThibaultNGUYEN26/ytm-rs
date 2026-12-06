@@ -85,6 +85,7 @@ ui-recently-liked = हाल ही में पसंद किया गय�
 ui-recently-played = हाल ही में खेला गया
 ui-recently-added = हाल ही में जोड़ा गया
 ui-custom-order = कस्टम ऑर्डर
+ui-customize = कस्टमाइज़ करें
 ui-newest-first = सबसे नया सबसे पहले
 ui-oldest-first = सबसे पुराना प्रथम
 ui-recent = हाल का

@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::backend::{Collection, Req};
-use crate::model::{Card, ShelfKind, Target, Track};
+use crate::model::{Card, ShelfKind, Target, Thumb, Track};
 use crate::ytm::Duplicates;
 
 use super::lists::{Arrival, Done, LIBRARY_SONGS, LIKED_MUSIC, Opened, Start, Taken};
@@ -82,6 +82,13 @@ impl App {
             self.download_kept(&playlist_id, tracks);
         }
         self.backend.request(Req::AddToPlaylist { playlist_id, tracks: tracks.to_vec(), duplicates });
+    }
+
+    /// Adding with the bar's + also likes what's playing, when Settings says so.
+    pub(super) fn like_with_plus(&mut self) {
+        if self.quick_add_like && !self.heard_liked() && let Some(like) = self.heard_like_action(true) {
+            self.apply(like);
+        }
     }
 
     /// A song unticked in the Add to playlist dialog: out of playlist `id` at once, and
@@ -165,6 +172,43 @@ impl App {
                 c.subtitle = s;
             }
         }
+    }
+
+    /// The picture picked for Liked Music, if one was.
+    pub(super) fn liked_cover(&self) -> Option<Vec<Thumb>> {
+        let modified = std::fs::metadata(self.backend.data_dir().join(crate::images::LIKED_COVER_FILE)).and_then(|m| m.modified()).ok()?;
+        let at = modified.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+        Some(vec![Thumb { url: format!("{}{at}", crate::images::LIKED_COVER), width: 1200, height: 1200 }])
+    }
+
+    /// Liked Music's cards show the picture picked for it, if one was.
+    pub(super) fn show_liked_cover(&self, cards: &mut [Card]) {
+        let Some(thumbs) = self.liked_cover() else { return };
+        for c in cards.iter_mut().filter(|c| matches!(&c.target, Target::Playlist(id) if id == LIKED_MUSIC)) {
+            c.thumbs.clone_from(&thumbs);
+        }
+    }
+
+    /// Keep `picture` (a cover, as `art::playlist_cover` makes it) as Liked Music's, or
+    /// with `None` go back to YouTube Music's.
+    pub(super) fn set_liked_cover(&mut self, picture: Option<&[u8]>) -> anyhow::Result<()> {
+        let file = self.backend.data_dir().join(crate::images::LIKED_COVER_FILE);
+        match picture {
+            Some(jpeg) => {
+                std::fs::write(&file, jpeg)?;
+                let (mut library, mut sidebar) = (self.library.take(), self.sidebar_cache.take());
+                for cards in library.iter_mut().map(|l| &mut l.playlists).chain(sidebar.iter_mut()) {
+                    self.show_liked_cover(cards);
+                }
+                (self.library, self.sidebar_cache) = (library, sidebar);
+            }
+            None => {
+                // The library's own cards, from YouTube Music again.
+                let _ = std::fs::remove_file(&file);
+                self.backend.request(Req::Library);
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn start_load(&self, s: Start) {
@@ -550,6 +594,31 @@ fn with_count(subtitle: &str, n: u64) -> Option<String> {
     Some(parts.join(" • "))
 }
 
+/// `order` (indices into `cards`) without the `hidden` playlists, and if there's a `custom`
+/// order, in it. Playlists it doesn't list come first, in `order`'s order, as new ones do on
+/// YouTube Music.
+pub(super) fn arrange(cards: &[Card], order: Vec<usize>, custom: &[String], hidden: &[String]) -> Vec<usize> {
+    let id = |i: usize| match &cards[i].target {
+        Target::Playlist(id) => Some(id.as_str()),
+        _ => None,
+    };
+    let mut order: Vec<usize> = order.into_iter().filter(|&i| !id(i).is_some_and(|id| hidden.iter().any(|h| h == id))).collect();
+    if !custom.is_empty() {
+        order.sort_by_key(|&i| id(i).and_then(|id| custom.iter().position(|c| c == id)).map_or(0, |p| p + 1));
+    }
+    order
+}
+
+impl App {
+    /// The library's playlists as shown: see [`arrange`]. `hidden_too` keeps the hidden ones
+    /// (to show them again); `custom`, the order dragged into.
+    pub(super) fn arranged(&self, cards: &[Card], order: Vec<usize>, custom: bool, hidden_too: bool) -> Vec<usize> {
+        // While ordering, the order so far.
+        let by_hand = self.order_draft.as_ref().unwrap_or(&self.playlist_order);
+        arrange(cards, order, if custom { by_hand } else { &[] }, if hidden_too { &[] } else { &self.hidden_playlists })
+    }
+}
+
 /// The playlist cards `order`ed (indices into `cards`), the `pinned` ones first in the
 /// order they're pinned in.
 pub(super) fn pinned_first(pinned: &[String], cards: &[Card], order: impl IntoIterator<Item = usize>) -> Vec<usize> {
@@ -579,6 +648,14 @@ fn same_rows(c: &Collection, tracks: &[Track]) -> bool {
     c.tracks.len() == tracks.len() && c.set_ids.len() == tracks.len() && c.tracks.iter().zip(tracks).all(|(a, b)| a.id == b.id)
 }
 
+/// A playlist card without its owner ("Suko • 4 tracks" is "4 tracks"), for the setting
+/// that hides it. `None` when the subtitle has no count to keep (another language's, or
+/// "Auto playlist"): it stays as it is.
+pub(super) fn without_owner(c: &Card) -> Option<Card> {
+    let count = c.subtitle.rsplit(" • ").find(|p| count_of(p).is_some())?;
+    Some(Card { subtitle: count.to_owned(), links: Vec::new(), ..c.clone() })
+}
+
 fn count_of(part: &str) -> Option<(u64, &str)> {
     let (n, noun) = part.split_once(' ')?;
     let noun = noun.strip_suffix('s').unwrap_or(noun);
@@ -590,9 +667,30 @@ fn count_of(part: &str) -> Option<(u64, &str)> {
 mod tests {
     use super::super::lists::Lists;
     use super::super::queue::{Entry, Queue, Repeat};
-    use super::{own_row_in, pinned_first, same_rows, with_count};
+    use super::{arrange, own_row_in, pinned_first, same_rows, with_count, without_owner};
     use crate::backend::Collection;
     use crate::model::{Card, Target, Track};
+
+    #[test]
+    fn playlists_arranged_by_hand_and_hidden() {
+        let card = |id: &str| Card { title: String::new(), subtitle: String::new(), thumbs: Vec::new(), target: Target::Playlist(id.into()), round: false, links: Vec::new(), album: None };
+        let cards = [card("a"), card("b"), card("c"), card("d")];
+        let ids = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        // No order of their own: as listed.
+        assert_eq!(arrange(&cards, vec![0, 1, 2, 3], &[], &[]), [0, 1, 2, 3]);
+        // Dragged into c, a, b; d is new, so it comes first.
+        assert_eq!(arrange(&cards, vec![0, 1, 2, 3], &ids(&["c", "a", "b"]), &[]), [3, 2, 0, 1]);
+        // Hidden ones are out, whatever the order; the dragged-into one has gone from the library.
+        assert_eq!(arrange(&cards, vec![0, 1, 2, 3], &ids(&["gone", "c", "a", "b"]), &ids(&["a", "d"])), [2, 1]);
+    }
+
+    #[test]
+    fn a_card_can_leave_its_owner_out() {
+        let card = |s: &str| Card { title: String::new(), subtitle: s.into(), thumbs: Vec::new(), target: Target::Playlist("a".into()), round: false, links: Vec::new(), album: None };
+        assert_eq!(without_owner(&card("Suko • 4 tracks")).map(|c| c.subtitle).as_deref(), Some("4 tracks"));
+        assert_eq!(without_owner(&card("Playlist • Suko • 1 song")).map(|c| c.subtitle).as_deref(), Some("1 song"));
+        assert_eq!(without_owner(&card("Auto playlist")), None);
+    }
 
     #[test]
     fn pinned_playlists_come_first() {

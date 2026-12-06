@@ -21,6 +21,7 @@ status-sign-in-create = Masuk untuk membuat playlist
 status-sign-in-save = Masuk untuk menyimpan ke koleksi
 status-sign-in-subscribe = Masuk untuk subscribe
 status-sign-in-upload = Masuk untuk mengunggah musik
+status-picture-failed = Gambar itu tidak bisa dipakai: { $error }
 status-upload-formats = YouTube Music hanya menerima file MP3, M4A, FLAC, OGG, dan WMA
 status-uploading = Mengunggah lagu: { $count }…
 status-liking = Menyukai lagu: { $count }…

@@ -6,6 +6,19 @@ use crate::backend::Req;
 
 use super::App;
 
+/// The system file picker for a picture; it runs on its own thread, which reads the file
+/// into `slot`.
+fn pick_picture(slot: std::sync::Arc<std::sync::Mutex<Option<super::PickedIcon>>>, ctx: &egui::Context) {
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let file = rfd::FileDialog::new().set_title(crate::tr!("dialog-change-picture")).add_filter("Images", &["jpg", "jpeg", "png", "webp"]).pick_file();
+        if let Some(file) = file {
+            *slot.lock().unwrap() = Some(std::fs::read(file).map_err(Into::into));
+            ctx.request_repaint();
+        }
+    });
+}
+
 impl App {
     /// Open the system file picker for songs to upload; it runs on its own thread.
     pub(super) fn pick_uploads(&self, ctx: &egui::Context) {
@@ -31,6 +44,49 @@ impl App {
                 ctx.request_repaint();
             }
         });
+    }
+
+    /// Open the system file picker for the app icon's picture; it runs on its own
+    /// thread, which reads the file.
+    pub(super) fn pick_icon(&self, ctx: &egui::Context) {
+        pick_picture(self.picked_icon.clone(), ctx);
+    }
+
+    /// The same for the top-left logo.
+    pub(super) fn pick_logo(&self, ctx: &egui::Context) {
+        pick_picture(self.picked_logo.clone(), ctx);
+    }
+
+    /// Use the logo the picker handed over, if one came.
+    pub(super) fn use_picked_logo(&mut self, ctx: &egui::Context) {
+        let Some(bytes) = self.picked_logo.lock().unwrap().take() else { return };
+        match bytes.and_then(|b| crate::appicon::set_logo(self.backend.data_dir(), &b)) {
+            Err(e) => self.toast(crate::tr!("status-picture-failed", error = e.to_string().as_str())),
+            Ok(png) => self.show_logo(ctx, Some(png)),
+        }
+    }
+
+    /// Show `png` in the sidebar's top left, or with `None` the red play button again.
+    pub(super) fn show_logo(&mut self, ctx: &egui::Context, png: Option<Vec<u8>>) {
+        if png.is_none() {
+            crate::appicon::clear_logo(self.backend.data_dir());
+        }
+        if let Some((old, _)) = std::mem::replace(&mut self.brand_logo, png.map(super::new_brand_logo)) {
+            ctx.forget_image(&old);
+        }
+    }
+
+    /// Use the picture the picker handed over, if one came.
+    pub(super) fn use_picked_icon(&mut self, ctx: &egui::Context) {
+        let Some(bytes) = self.picked_icon.lock().unwrap().take() else { return };
+        match bytes.and_then(|b| crate::appicon::set_custom(self.backend.data_dir(), &b)) {
+            Err(e) => self.toast(crate::tr!("status-picture-failed", error = e.to_string().as_str())),
+            // Another picture while the custom icon is on is still a change to make.
+            Ok(()) => {
+                self.app_icon = crate::appicon::CLASSIC;
+                self.set_app_icon(ctx, crate::appicon::CUSTOM);
+            }
+        }
     }
 
     pub(super) fn upload_files(&mut self, files: Vec<std::path::PathBuf>) {

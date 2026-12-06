@@ -362,7 +362,9 @@ fn find_tools(ui: &mut Ui, find: &mut ListFind, sel: &mut Selection, page: &Page
         }
         match page {
             Page::Playlist(id) if !saved.is_empty() => saved_sort_pill(ui, find, page, id, saved, busy, sorting, acts),
-            _ => sort_pill(ui, find, page),
+            _ => {
+                sort_pill(ui, find, page);
+            }
         }
         if !right {
             find_field(ui, find, sel, page, tracks);
@@ -395,7 +397,9 @@ fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
         Page::Library(LibTab::History) => (crate::tr!("ui-recently-played"), true),
         Page::Library(LibTab::Uploads) => (crate::tr!("ui-recently-added"), true),
         Page::Library(LibTab::Downloads) => (crate::tr!("ui-newest-first"), true),
-        Page::Library(LibTab::Playlists | LibTab::Albums | LibTab::Artists | LibTab::Podcasts) => return vec![(Sort::Default, crate::tr!("ui-recent")), (Sort::Title, "A–Z"), (Sort::TitleDesc, "Z–A")],
+        // Playlists can also be customized: dragged into an order of your own.
+        Page::Library(LibTab::Playlists) => return vec![(Sort::Default, crate::tr!("ui-recent")), (Sort::Title, "A–Z"), (Sort::TitleDesc, "Z–A"), (Sort::Custom, crate::tr!("ui-customize"))],
+        Page::Library(LibTab::Albums | LibTab::Artists | LibTab::Podcasts) => return vec![(Sort::Default, crate::tr!("ui-recent")), (Sort::Title, "A–Z"), (Sort::TitleDesc, "Z–A")],
         _ => return Vec::new(),
     };
     let mut options = vec![(Sort::Default, own)];
@@ -407,10 +411,11 @@ fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
 }
 
 /// A list's Sort button, with its orders in a menu. Away while the list is still coming in.
-fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page) {
+/// The order picked from it this frame, even one that's on already.
+fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page) -> Option<Sort> {
     let options = sort_options(page);
     if options.is_empty() || find.holding(page) {
-        return;
+        return None;
     }
     let now = find.sort(page);
     let label = match options.iter().find(|(s, _)| *s == now && now != Sort::Default) {
@@ -418,14 +423,17 @@ fn sort_pill(ui: &mut Ui, find: &mut ListFind, page: &Page) {
         None => crate::tr!("ui-sort").to_owned(),
     };
     let resp = pill(ui, &label, None, false);
+    let mut picked = None;
     widgets::menu_popup(&resp).show(|ui| {
         widgets::menu_body(ui, 190.0);
         for (s, name) in options {
             if widgets::menu_choice(ui, name, s == now) {
                 find.set_sort(page, s);
+                picked = Some(s);
             }
         }
     });
+    picked
 }
 
 /// Your own playlist's Sort button: YouTube Music's orders, saved to the playlist as there,
@@ -1179,6 +1187,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         return;
     }
     let rows = Rows::new(app, now);
+    let banner = app.banner(id);
     let downloaded = all_downloaded(app, id);
     let run = app.download_runs.iter().find(|r| r.key == id).map(|r| (r.done, r.total, r.cancelled));
     // A playlist can be kept downloaded, signed in; an album doesn't change, so its Download is enough.
@@ -1187,6 +1196,9 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     // Sorted once all of it is here: until then it plays as it arrives.
     app.find.hold(&app.page, !o.complete);
     let (c, more) = (&o.c, app.receiving(id));
+    // Liked Music shows the picture picked for it, from Edit.
+    let custom = (id == super::LIKED_MUSIC).then(|| app.liked_cover()).flatten();
+    let thumbs = custom.as_deref().unwrap_or(&c.thumbs);
     // A sort of it is under way. None starts while it loads (what's ticked may be stale) or a
     // drag is still being saved (the load after the sort would wait for it).
     let sorting = app.sorting.contains_key(id);
@@ -1201,7 +1213,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         let band = Rect::from_min_max(pos2(ui.max_rect().left(), top.y), pos2(ui.max_rect().right(), top.y + 340.0));
         // On a pale page the picture stays faint: dark text goes over it.
         let shown = look.app.header_image_alpha.unwrap_or(a) * if theme::light() { 0.35 } else { 1.0 };
-        widgets::paint_cover_fill(ui, band, &c.thumbs, theme::with_alpha(Color32::WHITE, shown));
+        widgets::paint_cover_fill(ui, band, thumbs, theme::with_alpha(Color32::WHITE, shown));
         match look.app.header_gradient {
             Some([from, to]) => super::shell::smooth_vgradient(ui.painter(), band, theme::shade(from), theme::shade(to)),
             None => super::shell::smooth_vgradient(ui.painter(), band, Color32::TRANSPARENT, look.solid()),
@@ -1213,15 +1225,22 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         super::shell::smooth_hgradient(ui.painter(), band.with_max_x(band.left() + edge), page, clear);
         super::shell::smooth_hgradient(ui.painter(), band.with_min_x(band.right() - edge), clear, page);
     }
+    // Behind the cover and title, fading into the page.
+    if let Some(b) = &banner {
+        super::banner::show(ui, b);
+    }
     ui.add_space(18.0);
     // Your own playlist's cover opens Edit playlist, where its picture changes too.
-    let editable = app.logged_in && !is_album && c.owned && !matches!(id, "LM" | "SE");
-    ui.horizontal_top(|ui| {
+    // Liked Music's is only its picture, which stays on this computer.
+    let editable = app.logged_in && !is_album && (c.owned && !matches!(id, "LM" | "SE") || id == super::LIKED_MUSIC);
+    // Over a banner, the cover and the text stay clear of its edges.
+    let inset = if banner.is_some() { 22 } else { 0 };
+    egui::Frame::new().inner_margin(egui::Margin::symmetric(inset, 0)).show(ui, |ui| ui.horizontal_top(|ui| {
         let (img, img_resp) = ui.allocate_exact_size(Vec2::splat(232.0), if editable { Sense::click() } else { Sense::hover() });
         let img = if look.app.header_art_hover != 1.0 { Rect::from_center_size(img.center(), img.size() * (1.0 + (look.app.header_art_hover - 1.0) * theme::anim_bool(ui.ctx(), "header-art-h", img_resp.hovered(), 0.2))) } else { img };
         let [sy, sb, sa] = look.app.header_art_shadow.unwrap_or([0.0, 40.0, 0.5]);
         widgets::soft_shadow(ui, img.translate(vec2(0.0, sy)), 10.0, sb, sa);
-        paint_cover(ui, img, &c.thumbs, theme::card_radius() + 2.0, 1.0);
+        paint_cover(ui, img, thumbs, theme::card_radius() + 2.0, 1.0);
         widgets::download_veil(ui, img, theme::card_radius() + 2.0, id);
         // Over the download's veil, so the pencil isn't split by it.
         if editable {
@@ -1343,6 +1362,18 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                         {
                             acts.push(Action::KeepDownloaded(id.to_owned(), !kept));
                         }
+                        if id == super::LIKED_MUSIC && app.logged_in && widgets::menu_action(ui, Some(icon::SETTINGS), crate::tr!("ui-edit")) {
+                            acts.push(Action::EditPlaylist);
+                        }
+                        // A banner is only kept on this computer, so any playlist can have one.
+                        if !is_album {
+                            if widgets::menu_action(ui, None, crate::tr!("playlist-set-banner")) {
+                                acts.push(Action::PickBanner(id.to_owned()));
+                            }
+                            if banner.is_some() && widgets::menu_action(ui, Some(icon::X), crate::tr!("playlist-remove-banner")) {
+                                acts.push(Action::RemoveBanner(id.to_owned()));
+                            }
+                        }
                         if own {
                             if widgets::menu_action(ui, Some(icon::SETTINGS), crate::tr!("ui-edit")) { acts.push(Action::EditPlaylist); }
                             if widgets::menu_action(ui, Some(icon::USERS), crate::tr!("ui-collaborate")) { acts.push(Action::Collaborate); }
@@ -1359,7 +1390,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                 find_tools(ui, find, selection, page, tracks, &c.sorts, busy, sorting, acts, false);
             }
         });
-    });
+    }));
     ui.add_space(26.0);
     let number = |i: usize, t: &Track| is_album.then(|| t.track_nr.map_or(i + 1, |n| n as usize));
     let own = app.logged_in && c.owned && !is_album;
@@ -1674,15 +1705,80 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         return;
     }
     // `pinned`: on Library › Playlists, where playlists are pinned.
-    let grid = |ui: &mut Ui, cards: &[Card], order: &[usize], pinned: Option<&[String]>, acts: &mut Vec<Action>| {
+    let hide_owner = app.hide_playlist_owner;
+    let hidden = app.hidden_playlists.clone();
+    // `reorder`: the playlists can be dragged into a new order.
+    let grid = |ui: &mut Ui, cards: &[Card], order: &[usize], pinned: Option<&[String]>, reorder: bool, acts: &mut Vec<Action>| {
         let g = arrive::group(ui, "library-grid");
+        let drag_id = egui::Id::unique("library-playlist-drag");
+        let press_id = egui::Id::unique("library-playlist-press");
+        let held = ui.ctx().data(|d| d.get_temp::<String>(drag_id));
+        let mut rects: Vec<(String, Rect)> = Vec::new();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(20.0, 22.0);
             for (k, &i) in order.iter().enumerate() {
                 let pin = pinned.map(|p| matches!(&cards[i].target, Target::Playlist(id) if p.contains(id)));
-                arrive::item(ui, g, k, 16.0, |ui| card(ui, &cards[i], CARD, false, pin, acts));
+                let bare = if hide_owner && matches!(cards[i].target, Target::Playlist(_)) { super::collections::without_owner(&cards[i]) } else { None };
+                let c = bare.as_ref().unwrap_or(&cards[i]);
+                // A hidden one, shown only to be shown again, is dimmed.
+                let faded = matches!(&cards[i].target, Target::Playlist(id) if hidden.contains(id));
+                let resp = arrive::item(ui, g, k, 16.0, |ui| {
+                    let opacity = ui.opacity();
+                    if faded {
+                        ui.multiply_opacity(0.45);
+                    }
+                    let resp = card(ui, c, CARD, false, pin, acts);
+                    ui.set_opacity(opacity);
+                    resp
+                });
+                if let (true, Target::Playlist(id)) = (reorder, &cards[i].target) {
+                    // Pressed on this card: it's the one a drag from here picks up. The card
+                    // itself stays as it was, so a click still opens it.
+                    if ui.input(|i| i.pointer.primary_pressed() && i.pointer.press_origin().is_some_and(|p| resp.rect.contains(p))) {
+                        ui.ctx().data_mut(|d| d.insert_temp(press_id, id.clone()));
+                    }
+                    if held.as_ref() == Some(id) {
+                        ui.painter().rect_filled(resp.rect, theme::card_radius(), theme::shade(0.5));
+                    }
+                    rects.push((id.clone(), resp.rect));
+                }
             }
         });
+        // The one being dragged goes before the card the pointer is on its left half of,
+        // or after it from its right half; let go there, it stays.
+        // Held down and moved past a click's distance since pressing on a card: a drag.
+        if reorder
+            && held.is_none()
+            && ui.input(|i| i.pointer.is_decidedly_dragging())
+            && let Some(id) = ui.ctx().data(|d| d.get_temp::<String>(press_id))
+        {
+            ui.ctx().data_mut(|d| d.insert_temp(drag_id, id));
+        }
+        if !ui.input(|i| i.pointer.any_down()) {
+            ui.ctx().data_mut(|d| d.remove::<String>(press_id));
+        }
+        let Some(from) = ui.ctx().data(|d| d.get_temp::<String>(drag_id)) else { return };
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        ui.ctx().request_repaint();
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let target = pointer.and_then(|p| rects.iter().find(|(id, r)| *id != from && r.contains(p)).map(|(id, r)| (id.clone(), *r, p.x < r.center().x)));
+        if let Some((_, r, before)) = &target {
+            let accent = ui.ctx().data(|d| d.get_temp::<Color32>(egui::Id::unique("accent"))).unwrap_or(theme::RED);
+            let x = if *before { r.left() - 10.0 } else { r.right() + 10.0 };
+            ui.painter().vline(x, r.y_range(), egui::Stroke::new(3.0, accent));
+        }
+        if ui.input(|i| i.pointer.any_released() || !i.pointer.any_down()) {
+            ui.ctx().data_mut(|d| d.remove::<String>(drag_id));
+            if let Some((to, _, before)) = target {
+                let mut ids: Vec<String> = order.iter().filter_map(|&i| match &cards[i].target {
+                    Target::Playlist(id) if *id != from => Some(id.clone()),
+                    _ => None,
+                }).collect();
+                let at = ids.iter().position(|id| *id == to).map_or(ids.len(), |p| p + usize::from(!before));
+                ids.insert(at, from);
+                acts.push(Action::DraftPlaylistOrder(ids));
+            }
+        }
     };
     let rows = Rows::new(app, now);
     let plain = |_: usize, _: &Track| None;
@@ -1825,18 +1921,70 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
                 LibTab::Songs | LibTab::Saved | LibTab::History | LibTab::Uploads | LibTab::Downloads => unreachable!(),
             };
             let page = &app.page;
+            let playlists = tab == LibTab::Playlists;
+            // Ordering the playlists: the order being made, kept by Save.
+            let editing = playlists && app.order_draft.is_some();
             ui.horizontal(|ui| {
-                if tab == LibTab::Playlists && pill(ui, crate::tr!("ui-new-playlist"), None, false).clicked() {
+                // Dragging is only while ordering, so a playlist isn't moved by mistake.
+                if editing {
+                    if pill(ui, tr!("settings-save"), None, true).clicked() {
+                        let order = app.order_draft.clone().unwrap_or_default();
+                        app.actions.push(Action::SetPlaylistOrder(order));
+                    }
+                    if pill(ui, tr!("ui-cancel"), None, false).clicked() {
+                        app.order_draft = None;
+                    }
+                    return;
+                }
+                if playlists && pill(ui, crate::tr!("ui-new-playlist"), None, false).clicked() {
                     app.actions.push(Action::NewPlaylist(Vec::new()));
                 }
+                // Playlists left out of the library: shown dimmed, to show them again.
+                let hidden = app.hidden_playlists.len();
+                if playlists && hidden > 0 && pill(ui, &tr!("nav-hidden-playlists", count = hidden), None, app.show_hidden_playlists).clicked() {
+                    app.show_hidden_playlists = !app.show_hidden_playlists;
+                }
+                let mut picked = None;
                 if !cards.is_empty() {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| sort_pill(ui, &mut app.find, page));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Cards in a grid, or tall ones in a row that scrolls sideways.
+                        if super::tall::layout_button(ui, app.library_tall) {
+                            app.library_tall = !app.library_tall;
+                        }
+                        picked = sort_pill(ui, &mut app.find, page);
+                    });
+                }
+                // Customize, picked again too: ordering starts from the order shown now.
+                if playlists && picked == Some(Sort::Custom) {
+                    // Customize is an action, not a sort that stays on: the button goes back to "Sort".
+                    app.find.set_sort(page, Sort::Default);
+                    let hidden: &[String] = if app.show_hidden_playlists { &[] } else { &app.hidden_playlists };
+                    let shown = super::collections::arrange(cards, (0..cards.len()).collect(), &app.playlist_order, hidden);
+                    let shown = super::collections::pinned_first(&app.pinned, cards, shown);
+                    app.order_draft = Some(shown.iter().filter_map(|&i| match &cards[i].target {
+                        Target::Playlist(id) => Some(id.clone()),
+                        _ => None,
+                    }).collect());
                 }
             });
+            if editing {
+                ui.add_space(8.0);
+                ui.label(RichText::new(tr!("nav-order-hint")).font(theme::regular(13.0)).color(theme::text_dim()));
+            }
             ui.add_space(14.0);
-            let pinned = (tab == LibTab::Playlists).then_some(app.pinned.as_slice());
-            let order = super::collections::pinned_first(pinned.unwrap_or_default(), cards, app.find.cards(page, cards));
-            grid(ui, cards, &order, pinned, &mut app.actions);
+            let pinned = playlists.then_some(app.pinned.as_slice());
+            // Your saved order is the default one; A–Z and Z–A are sorts of their own.
+            let by_hand = playlists && (editing || app.find.sort(page) == Sort::Default);
+            let order = app.find.cards(page, cards);
+            let order = if playlists { app.arranged(cards, order, by_hand, app.show_hidden_playlists) } else { order };
+            let order = super::collections::pinned_first(pinned.unwrap_or_default(), cards, order);
+            if app.library_tall && !editing {
+                let backgrounds: Vec<_> = order.iter().map(|&i| super::banner::card_key(&cards[i]).and_then(|k| super::banner::lookup(&mut app.banners, app.backend.data_dir(), &k))).collect();
+                let opts = super::tall::Opts { pinned, hidden: &hidden, hide_owner };
+                super::tall::strip(ui, cards, &order, &backgrounds, &opts, &mut app.actions);
+            } else {
+                grid(ui, cards, &order, pinned, editing, &mut app.actions);
+            }
         }
     }
 }
@@ -2761,6 +2909,14 @@ fn settings_videos(app: &mut App, ui: &mut Ui) {
             toggle(ui, &mut app.hide_search_videos, tr!("settings-hide-videos-in-search"));
         });
         divider(ui);
+        setting_row(ui, tr!("settings-hide-playlist-owner"), Some(tr!("settings-hide-playlist-owner-desc")), |ui| {
+            toggle(ui, &mut app.hide_playlist_owner, tr!("settings-hide-playlist-owner"));
+        });
+        divider(ui);
+        setting_row(ui, tr!("settings-quick-add-like"), Some(tr!("settings-quick-add-like-desc")), |ui| {
+            toggle(ui, &mut app.quick_add_like, tr!("settings-quick-add-like"));
+        });
+        divider(ui);
         setting_row(ui, tr!("settings-skip-non-music-parts"), Some(tr!("settings-skip-non-music-parts-desc")), |ui| {
             if toggle(ui, &mut app.sponsorblock, tr!("settings-skip-non-music-parts")).changed() {
                 app.request_segments();
@@ -3648,6 +3804,15 @@ fn settings_app_icon(app: &mut App, ui: &mut Ui) {
         setting_row(ui, tr!("settings-preview"), Some(tr!("settings-preview-desc")), |ui| {
             icon_preview(ui, crate::appicon::get(app.app_icon));
         });
+        divider(ui);
+        setting_row(ui, tr!("settings-top-left-logo"), Some(tr!("settings-top-left-logo-desc")), |ui| {
+            if app.brand_logo.is_some() && pill(ui, tr!("dialog-reset-picture"), None, false).clicked() {
+                app.show_logo(ui.ctx(), None);
+            }
+            if pill(ui, tr!("settings-app-icon-choose"), Some(icon::UPLOAD), false).clicked() {
+                app.pick_logo(ui.ctx());
+            }
+        });
     });
 }
 
@@ -4097,13 +4262,17 @@ fn app_icons(app: &mut App, ui: &mut Ui) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = vec2(gap, gap);
         ui.horizontal_wrapped(|ui| {
-            for v in crate::appicon::ALL {
+            for v in crate::appicon::ALL.iter().chain(crate::appicon::custom()) {
                 if app_icon_tile(ui, v, w, app.app_icon == v.id, app.accent_color()).clicked() {
                     picked = Some(v.id);
                 }
             }
         });
     });
+    ui.add_space(12.0);
+    if pill(ui, tr!("settings-app-icon-choose"), Some(icon::UPLOAD), false).clicked() {
+        app.pick_icon(ui.ctx());
+    }
     if let Some(id) = picked {
         app.set_app_icon(ui.ctx(), id);
     }

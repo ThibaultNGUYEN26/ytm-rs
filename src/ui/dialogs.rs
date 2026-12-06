@@ -228,6 +228,12 @@ impl App {
                                                     self.undo();
                                                 } else {
                                                     self.add_to_playlist(id.clone(), tracks, Duplicates::Ask);
+                                                    // From the bar's +: this playlist is where the + adds from now on.
+                                                    if self.plus_dialog && tracks.len() == 1 {
+                                                        self.quick_playlist = Some((id.clone(), card.title.to_string()));
+                                                        self.like_with_plus();
+                                                        self.plus_done = Some(std::time::Instant::now());
+                                                    }
                                                 }
                                                 ticks.on.insert(id.clone());
                                             }
@@ -281,31 +287,58 @@ impl App {
                             }
                             None => {}
                         }
-                        match cover_picker(ui, thumbs, cover.as_ref()) {
+                        let liked = id == super::lists::LIKED_MUSIC;
+                        let mut reset = false;
+                        match cover_picker(ui, thumbs, cover.as_ref(), liked) {
                             Some(CoverPick::Change) => self.pick_cover(ui.ctx(), id.clone()),
+                            // Liked Music's own picture is only on this computer: dropping it is at once.
+                            Some(CoverPick::Reset) => {
+                                if let Err(e) = self.set_liked_cover(None) {
+                                    self.toast(crate::tr!("status-picture-failed", error = e.to_string().as_str()));
+                                }
+                                reset = true;
+                            }
                             Some(CoverPick::Remove) => {
                                 if let Some(NewCover::Picked(old, _)) = cover.replace(NewCover::Removed) { ui.ctx().forget_image(&old); }
                             }
                             None => {}
                         }
-                        ui.add_space(16.0);
-                        text_field(ui, crate::tr!("dialog-name"), title, false, crate::tr!("dialog-playlist-name"));
-                        ui.add_space(16.0);
-                        text_field(ui, crate::tr!("dialog-description"), description, true, crate::tr!("dialog-optional-description"));
-                        ui.add_space(16.0);
-                        field_label(ui, crate::tr!("dialog-visibility"));
-                        privacy_picker(ui, privacy);
-                        ui.add_space(26.0);
-                        let (ok, _, cancel) = dialog_buttons(ui, crate::tr!("settings-save"), None, !title.trim().is_empty(), accent);
-                        if ok {
-                            let cover = cover.as_ref().map(|c| match c {
-                                NewCover::Picked(_, jpeg) => CoverChange::Set(jpeg.to_vec()),
-                                NewCover::Removed => CoverChange::Remove,
-                            });
-                            self.backend.request(Req::EditPlaylist { id: id.clone(), title: title.trim().to_owned(), description: description.clone(), privacy: privacy.clone(), cover });
-                            done = true;
+                        // Liked Music's name and the rest are YouTube Music's: only its picture
+                        // changes, and stays on this computer.
+                        if liked {
+                            ui.add_space(26.0);
+                            let (ok, _, cancel) = dialog_buttons(ui, crate::tr!("settings-save"), None, true, accent);
+                            if ok {
+                                let saved = match cover {
+                                    Some(NewCover::Picked(_, jpeg)) => self.set_liked_cover(Some(jpeg)),
+                                    Some(NewCover::Removed) => self.set_liked_cover(None),
+                                    None => Ok(()),
+                                };
+                                if let Err(e) = saved {
+                                    self.toast(crate::tr!("status-picture-failed", error = e.to_string().as_str()));
+                                }
+                            }
+                            done = ok || cancel || reset;
+                        } else {
+                            ui.add_space(16.0);
+                            text_field(ui, crate::tr!("dialog-name"), title, false, crate::tr!("dialog-playlist-name"));
+                            ui.add_space(16.0);
+                            text_field(ui, crate::tr!("dialog-description"), description, true, crate::tr!("dialog-optional-description"));
+                            ui.add_space(16.0);
+                            field_label(ui, crate::tr!("dialog-visibility"));
+                            privacy_picker(ui, privacy);
+                            ui.add_space(26.0);
+                            let (ok, _, cancel) = dialog_buttons(ui, crate::tr!("settings-save"), None, !title.trim().is_empty(), accent);
+                            if ok {
+                                let cover = cover.as_ref().map(|c| match c {
+                                    NewCover::Picked(_, jpeg) => CoverChange::Set(jpeg.to_vec()),
+                                    NewCover::Removed => CoverChange::Remove,
+                                });
+                                self.backend.request(Req::EditPlaylist { id: id.clone(), title: title.trim().to_owned(), description: description.clone(), privacy: privacy.clone(), cover });
+                                done = true;
+                            }
+                            done |= cancel;
                         }
-                        done |= cancel;
                     }
                     Dialog::ConfirmAddDuplicates { playlist_id, playlist_title, tracks, duplicates } => {
                         let body = duplicates_body(playlist_title, duplicates);
@@ -490,11 +523,13 @@ static PICKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0
 enum CoverPick {
     Change,
     Remove,
+    /// Liked Music's: back to YouTube Music's own picture.
+    Reset,
 }
 
 /// Edit playlist's picture: the cover now, the one picked to replace it, or none once
 /// it's to be removed; and the buttons to pick one or remove it.
-fn cover_picker(ui: &mut Ui, thumbs: &[crate::model::Thumb], change: Option<&NewCover>) -> Option<CoverPick> {
+fn cover_picker(ui: &mut Ui, thumbs: &[crate::model::Thumb], change: Option<&NewCover>, liked: bool) -> Option<CoverPick> {
     use egui::{Sense, pos2, vec2};
     field_label(ui, crate::tr!("dialog-picture"));
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 88.0), Sense::hover());
@@ -514,7 +549,13 @@ fn cover_picker(ui: &mut Ui, thumbs: &[crate::model::Thumb], change: Option<&New
     if widgets::pill(&mut child, crate::tr!("dialog-change-picture"), Some(theme::icon::UPLOAD), false).clicked() {
         pick = Some(CoverPick::Change);
     }
-    if !matches!(change, Some(NewCover::Removed)) && widgets::pill(&mut child, crate::tr!("dialog-remove-picture"), None, false).clicked() {
+    if liked {
+        // Only once there's a picture of your own to drop.
+        let own = thumbs.first().is_some_and(|t| t.url.starts_with(crate::images::LIKED_COVER));
+        if own && widgets::pill(&mut child, crate::tr!("dialog-reset-picture"), None, false).clicked() {
+            pick = Some(CoverPick::Reset);
+        }
+    } else if !matches!(change, Some(NewCover::Removed)) && widgets::pill(&mut child, crate::tr!("dialog-remove-picture"), None, false).clicked() {
         pick = Some(CoverPick::Remove);
     }
     pick

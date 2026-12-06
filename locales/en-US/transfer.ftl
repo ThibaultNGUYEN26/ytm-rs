@@ -17,6 +17,11 @@ transfer-spotify-sign-in-desc = Sign in to Spotify to pick from your playlists a
 transfer-paste-link = Or paste any playlist link
 transfer-looking-up = Looking it up…
 transfer-start = Start transfer
+# Copies every Spotify playlist, one after another. { $count } is how many.
+transfer-all-library = Transfer all { $count }
+transfer-all-library-desc = Each playlist becomes a new private playlist, one after another. Songs that need a check are left out.
+transfer-all-done = Transferred { $done } of { $total } playlists
+transfer-all-done-failed = Transferred { $done } of { $total } playlists. { $failed } stopped: pick them up from the transfer page.
 transfer-sign-in-liked = Sign in to Spotify to copy your Liked Songs.
 transfer-estimate = Search time for { $count } tracks: about { $time }. You can keep listening.
 transfer-listen-while-running = You can keep listening while it runs.

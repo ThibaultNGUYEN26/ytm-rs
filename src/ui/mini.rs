@@ -29,6 +29,8 @@ use crate::theme::{self, icon};
 /// The strip when first opened. It's as tall as its contents; the width goes from
 /// `MIN_W` to `MAX_W` by its sides.
 pub const SIZE: Vec2 = vec2(400.0, 112.0);
+/// What the strip grows by on top, for its lyrics.
+const LYRICS_H: f32 = 72.0;
 const MIN_W: f32 = 330.0;
 const MAX_W: f32 = 720.0;
 /// Kept above other windows until unpinned.
@@ -240,6 +242,15 @@ pub fn video_active() -> bool {
     VIDEO.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// The strip's lyrics button is on: its window is taller, with the lyrics on top. Kept
+/// here, not in [`Mini`], because the strip's size is asked for where no `Mini` is at hand.
+static STRIP_LYRICS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How much taller the strip is for its lyrics: none in the other mini players.
+fn strip_extra() -> f32 {
+    if STRIP_LYRICS.load(std::sync::atomic::Ordering::Relaxed) && !video_active() && !pill_active() { LYRICS_H } else { 0.0 }
+}
+
 /// The pill is this mini player: not when it's the video.
 fn pill_now() -> bool {
     pill_active() && !video_active()
@@ -319,7 +330,7 @@ fn mini_size() -> Vec2 {
     } else if pill_active() {
         PILL_WINDOW
     } else {
-        SIZE
+        vec2(SIZE.x, SIZE.y + strip_extra())
     }
 }
 
@@ -484,6 +495,10 @@ pub struct Mini {
     pub pinned: bool,
     /// The card's lyrics button is on: its body is the lyrics.
     lyrics: bool,
+    /// The strip's lyrics button is on (see [`STRIP_LYRICS`]), and whether it grew the
+    /// window upwards, which turning it off undoes.
+    strip_lyrics: bool,
+    strip_grew_up: bool,
     /// In lyrics mode, the card's top bar and player controls hide until it's pointed at.
     pub lyrics_autohide: bool,
     /// The card shows the song's cover art, dimmed, as its background.
@@ -578,10 +593,14 @@ pub struct Mini {
 
 impl Mini {
     pub fn load(get: impl Fn(&str) -> Option<String>) -> Self {
+        let strip_lyrics = get("mini_strip_lyrics").is_some_and(|v| v == "1");
+        STRIP_LYRICS.store(strip_lyrics, std::sync::atomic::Ordering::Relaxed);
         Mini {
             on: false,
             pinned: get("mini_pinned").map_or(PINNED_BY_DEFAULT, |v| v == "1"),
             lyrics: get("mini_lyrics").is_some_and(|v| v == "1"),
+            strip_lyrics,
+            strip_grew_up: false,
             lyrics_autohide: get("mini_lyrics_autohide").is_none_or(|v| v == "1"),
             cover_bg: get("mini_cover_bg").is_none_or(|v| v == "1"),
             pill_extended: get("mini_pill_extended").is_some_and(|v| v == "1"),
@@ -763,6 +782,7 @@ impl Mini {
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
         storage.set_string("mini_pinned", if self.pinned { "1" } else { "0" }.into());
         storage.set_string("mini_lyrics", if self.lyrics { "1" } else { "0" }.into());
+        storage.set_string("mini_strip_lyrics", if self.strip_lyrics { "1" } else { "0" }.into());
         storage.set_string("mini_lyrics_autohide", if self.lyrics_autohide { "1" } else { "0" }.into());
         storage.set_string("mini_cover_bg", if self.cover_bg { "1" } else { "0" }.into());
         storage.set_string("mini_pill_extended", if self.pill_extended { "1" } else { "0" }.into());
@@ -774,6 +794,29 @@ impl Mini {
                 storage.set_string(key, serde_json::to_string(p).unwrap_or_default());
             }
         }
+    }
+
+    /// The strip's lyrics button: the window grows by [`LYRICS_H`] for them on top, upwards
+    /// where there's room so a strip in the screen's corner stays on it, or shrinks back.
+    fn set_strip_lyrics(&mut self, ctx: &egui::Context, on: bool) {
+        if self.strip_lyrics == on {
+            return;
+        }
+        self.strip_lyrics = on;
+        STRIP_LYRICS.store(on, std::sync::atomic::Ordering::Relaxed);
+        if !self.showing() || pill_active() || video_active() {
+            return;
+        }
+        self.limits(ctx, true);
+        let outer = ctx.input(|i| i.viewport().outer_rect);
+        if on {
+            let ppp = ctx.pixels_per_point();
+            self.strip_grew_up = outer.zip((self.screens.work_area)()).is_none_or(|(o, area)| (o.min.y - LYRICS_H) * ppp >= area.min.y);
+        }
+        if let Some(outer) = outer.filter(|_| self.strip_grew_up) {
+            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(outer.min + vec2(0.0, if on { -LYRICS_H } else { LYRICS_H })));
+        }
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(ctx.content_rect().width(), mini_size().y)));
     }
 
     /// Ask for the strip (true) or the full window; started by [`Mini::take_request`].
@@ -1181,12 +1224,26 @@ impl Mini {
 /// line along the bottom, and pin / full window / close at the top right.
 pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     let ctx = ui.ctx().clone();
-    let r = ctx.content_rect();
+    let window = ctx.content_rect();
+    // The lyrics take the top, as far as the window has grown for them; the strip proper is
+    // under them.
+    let extra = if app.mini.strip_lyrics { (window.height() - SIZE.y).clamp(0.0, LYRICS_H) } else { 0.0 };
+    let r = Rect::from_min_max(pos2(window.left(), window.top() + extra), window.max);
     // Its background moves the window; a double-click goes back to the full window.
-    if titlebar::drag_strip(ui, r, "mini").double_clicked() {
+    if titlebar::drag_strip(ui, window, "mini").double_clicked() {
         app.actions.push(Action::Mini(false));
     }
-    ui.painter().rect_filled(r, 0.0, theme::panel(0.18));
+    ui.painter().rect_filled(window, 0.0, theme::panel(0.18));
+    if extra > 8.0 {
+        let band = Rect::from_min_max(window.min, pos2(window.right(), r.top())).shrink2(vec2(14.0, 4.0));
+        // The compact line the pill shows, sized to fit the band (a long line wraps in it).
+        pill_lyrics(app, ui, band, band, 16.0, now);
+        if !app.mini.pill_lyric_live && let Some(msg) = lyrics_message(app) {
+            let g = widgets::galley(ui, &msg, theme::regular(13.0), theme::text_dim(), band.width());
+            ui.painter().galley(band.center() - g.size() / 2.0, g, theme::text_dim());
+        }
+        ui.painter().hline(window.x_range().shrink(12.0), r.top(), egui::Stroke::new(1.0, theme::glass(0.1)));
+    }
 
     let track = app.current().cloned();
     let pad = 12.0;
@@ -1265,8 +1322,11 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     // One group, centred under the text: like, dislike, previous, play, next, volume.
     let cy = art.bottom() - 17.0;
     let show_dislike = app.rating_settings.player_button;
-    let gap = if show_dislike { 36.0 } else { 44.0 };
-    let cx = (x0 + x1) / 2.0 + if show_dislike { gap / 2.0 } else { 0.0 };
+    // Seven buttons with the dislike, six without; the narrowest strip squeezes them. The
+    // play button is the third or fourth, and the group stays centred on the text.
+    let (count, play_at) = if show_dislike { (7.0, 3.0) } else { (6.0, 2.0) };
+    let gap = (if show_dislike { 36.0_f32 } else { 44.0 }).min((x1 - x0 - 34.0) / (count - 1.0));
+    let cx = (x0 + x1) / 2.0 + (play_at - (count - 1.0) / 2.0) * gap;
     let enabled = track.is_some();
     let small = |ui: &mut Ui, c: Pos2, glyph: char, name: &str| -> bool {
         let b = Rect::from_center_size(c, Vec2::splat(34.0));
@@ -1336,6 +1396,19 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     }
     if vresp.clicked() {
         toggle_mute(app, ui);
+    }
+
+    // Lyrics, at the right of the volume: the window grows for them on top.
+    let lpos = pos2(cx + 3.0 * gap, cy);
+    let on = app.mini.strip_lyrics;
+    let lresp = ui.interact(Rect::from_center_size(lpos, Vec2::splat(32.0)), ui.scope_id().with("mini-strip-lyrics"), Sense::click());
+    let lresp = named(lresp, crate::tr!("settings-lyrics")).on_hover_text(crate::tr!("settings-lyrics")).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let lh = theme::anim_bool(&ctx, lresp.id.with("h"), lresp.hovered(), 0.15);
+    ui.painter().circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
+    let idle = if on { theme::text() } else { theme::text_dim() };
+    icon_at(ui, lpos, icon::MIC_VOCAL, 17.0, theme::lerp_color(idle, theme::text(), lh));
+    if lresp.clicked() {
+        app.mini.set_strip_lyrics(&ctx, !on);
     }
 
     seek_line(app, ui, r, track.as_ref());
@@ -1569,7 +1642,7 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
         let mut lyric_ui = ui.new_child(egui::UiBuilder::new().max_rect(lyric_area));
         lyric_ui.set_clip_rect(lyric_area);
         lyric_ui.multiply_opacity(lyrics_k);
-        pill_lyrics(app, &mut lyric_ui, shifted, lyric_area, now);
+        pill_lyrics(app, &mut lyric_ui, shifted, lyric_area, 13.0, now);
     }
     let details_k = 1.0 - lyrics_k;
     if let Some(msg) = toast {
@@ -1698,9 +1771,17 @@ fn credit_link(ui: &Ui, pos: Pos2, text: &str, url: &str, font: egui::FontId, co
     widgets::tip_if_elided(ui, r, &g, text);
 }
 
+/// Why there's no line to show for the song, if there's a reason: still loading, none
+/// found, or none timed.
+fn lyrics_message(app: &App) -> Option<String> {
+    let Some((id, set)) = app.lyrics.as_ref() else { return Some(crate::tr!("player-loading-lyrics").to_owned()) };
+    let Some(lyrics) = app.lyric_prefs.choose(id, set).and_then(|p| set.get(p)) else { return Some(crate::tr!("player-no-lyrics").to_owned()) };
+    (lyrics.sync == crate::lyrics::Sync::None).then(|| crate::tr!("player-lyrics-unsynced").to_owned())
+}
+
 /// The pill's lyric line: Lucid's look and word sweep, always, whatever theme the rest of
 /// the app uses. It gets the whole lyrics set so its normal scroll rolls the next line in.
-fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
+fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, size: f32, now: f64) {
     let Some((id, set)) = app.lyrics.as_ref() else {
         app.mini.pill_lyric_live = false;
         return;
@@ -1729,7 +1810,7 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
         id.hash(&mut h);
         lyrics.provider.key().hash(&mut h);
         "lucid".hash(&mut h);
-        13.0_f32.to_bits().hash(&mut h);
+        size.to_bits().hash(&mut h);
         h.finish()
     };
     if app.mini.pill_lyric_key != key || app.mini.pill_lyric_lines.is_none() {
@@ -1763,7 +1844,7 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
             scale: 1.0,
             weight: None,
             deco_scale: 1.0,
-            size: Some(13.0),
+            size: Some(size),
             anchor: Some(0.5),
             padding: Some(0.0),
             // Light mode gets black ink instead of a dark backdrop behind Lucid's white.

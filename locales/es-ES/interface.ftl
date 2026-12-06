@@ -85,6 +85,7 @@ ui-recently-liked = Últimos «Me gusta»
 ui-recently-played = Reproducidas recientemente
 ui-recently-added = Añadidas recientemente
 ui-custom-order = Orden personalizado
+ui-customize = Personalizar
 ui-newest-first = Más recientes primero
 ui-oldest-first = Más antiguas primero
 ui-recent = Recientes

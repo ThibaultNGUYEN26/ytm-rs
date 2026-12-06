@@ -148,6 +148,12 @@ settings-animated-covers = Copertine animate
 settings-animated-covers-desc = Anima alcune copertine in In riproduzione quando Apple Music dispone di un video. La ricerca invia il titolo e l’artista di ogni brano ad Apple Music.
 settings-hide-videos-in-search = Nascondi i video nella ricerca
 settings-hide-videos-in-search-desc = Mostra solo brani, album, artisti e playlist nei risultati.
+settings-app-icon-custom = Personalizzata
+settings-app-icon-choose = Scegli immagine…
+settings-top-left-logo = Logo in alto a sinistra
+settings-top-left-logo-desc = La tua immagine al posto del pulsante di riproduzione rosso accanto al nome, in cima alla barra laterale.
+settings-hide-playlist-owner = Nascondi i proprietari delle playlist
+settings-hide-playlist-owner-desc = Mostra solo il numero di brani sotto le playlist della libreria.
 settings-skip-non-music-parts = Salta le parti senza musica
 settings-skip-non-music-parts-desc = Salta dialoghi, scenette e sponsorizzazioni segnalati dalla comunità di SponsorBlock nei video musicali. Le versioni da album non contengono questi segmenti.
 
